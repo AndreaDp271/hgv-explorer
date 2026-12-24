@@ -3,7 +3,7 @@ import assert from 'node:assert';
 import fs from 'node:fs';
 
 const html = fs.readFileSync(new URL('index.html', import.meta.url), 'utf8');
-const rules = html.slice(html.indexOf('const HGV_KEY'), html.indexOf('function popupContent'));
+const rules = html.slice(html.indexOf('const escapeHtml'), html.indexOf('function popupContent'));
 const LANGS = new Function(html.slice(html.indexOf('const LANGS'), html.indexOf('// Lingua scelta')) + 'return LANGS;')();
 const { HGV_KEY, classify, tagAdvice, signsFor } = new Function('lang', rules + 'return { HGV_KEY, classify, tagAdvice, signsFor };')(LANGS.it);
 const found = t => Object.keys(t).filter(k => HGV_KEY.test(k));
@@ -16,6 +16,9 @@ for (const [tags, kind] of [
     [{ 'maxweightrating:hgv': '3.5t' }, 'forbidden'],
     [{ 'maxweightrating:hgv': '3.5', hgv: 'destination' }, 'local'],
     [{ 'maxweightrating:hgv': '7.5' }, 'limits'],
+    [{ 'maxweightrating:hgv': '3500 kg' }, 'forbidden'],
+    [{ 'maxweightrating:hgv': '7000 lbs' }, 'forbidden'],
+    [{ 'maxweightrating:hgv': '7500 kg' }, 'limits'],
     [{ maxweight: '3.5' }, 'limits'],
     [{ hgv: 'local;delivery' }, 'local'],
     [{ maxheight: '3', access: 'private' }, 'local'],
@@ -41,7 +44,11 @@ for (const [k, v, text] of [['maxlength', '33 ft', 'badSize'], ['maxheight', '3 
 assert.equal(advice({ maxlength: `33'0"` }), 0);
 
 assert.match(signsFor({ maxheight: '3.8 m' }), />3<.*>,8<.*>m</);
-assert.equal(signsFor({ maxheight: '<b>' }), '');
+for (const [tags, text] of [[{ maxheight: `12'1"` }, `>12'1"<`], [{ maxlength: '33 ft' }, `>33'<`], [{ maxweight: '10 st' }, '>st<'], [{ 'maxweightrating:hgv': '7500 kg' }, '>7500kg<'], [{ maxweight: '7.5 st' }, '>.5<']]) {
+    assert.ok(signsFor(tags).includes(text), JSON.stringify(tags));
+}
+assert.match(signsFor({ maxheight: `12'1"` }), /aria-label="maxheight 12&#39;1&#34;"/);
+for (const v of ['<b>', '3 t', 'default', `12'1"<b>`]) assert.equal(signsFor({ maxheight: v }), '');
 assert.match(signsFor({ hgv: 'local;delivery' }), /traffico.*scarico/);
 assert.equal(signsFor({ hgv: 'yes' }), '');
 

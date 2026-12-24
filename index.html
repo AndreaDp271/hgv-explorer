@@ -820,6 +820,9 @@
 
         const isLimit = (key, value) => !key.endsWith(':signed') && !NO_LIMIT.includes(value);
 
+        const TONNES = { kg: 0.001, st: 0.907, lb: 0.000454, lbs: 0.000454, cwt: 0.0508 };
+        const tonnes = (value = '') => parseFloat(value) * (TONNES[value.match(/[a-z]*$/)[0]] ?? 1);
+
         function classify(t, tagsFound) {
             if (!tagsFound.length) return 'missing';
             // Senza hgv vale il tag più generico, nell'ordine di Key:access
@@ -827,7 +830,7 @@
             if (access === 'no') return 'forbidden';
             if (accessPanels(access).length) return 'local';
             // Un hgv è per definizione oltre 3,5 t a pieno carico
-            if (['maxweightrating:hgv', 'maxweightrating'].some(k => parseFloat(t[k]) <= 3.5)) return 'forbidden';
+            if (['maxweightrating:hgv', 'maxweightrating'].some(k => tonnes(t[k]) <= 3.5)) return 'forbidden';
             if (tagsFound.some(k => isLimit(k, t[k]))) return 'limits';
             if (t.hgv === 'designated') return 'designated';
             if (t.hgv === 'yes' || t.hgv === 'permissive') return 'allowed';
@@ -848,7 +851,7 @@
         }
 
         // Cartelli ridisegnati sulle proporzioni dei segnali italiani (fig. II.52 e
-        // II.6-II.69), per i valori semplici ("3.5", "3.5 t"). Tutto il resto si
+        // II.6-II.69), per i valori semplici ("3.5", "3.5 t", "12'1\""). Tutto il resto si
         // legge comunque nella tabella dei tag.
         const wheel = (x, y) => `<circle cx="${x}" cy="${y}" r="3.7" fill="#fff"/><circle cx="${x}" cy="${y}" r="3"/><circle cx="${x}" cy="${y}" r="1.3" fill="#fff"/>`;
         const place = (x, y, scale, inner) => `<g transform="translate(${x} ${y}) scale(${scale})">${inner}</g>`;
@@ -856,29 +859,52 @@
         const AXLE = '<path d="M16.1 38.6h3.8v9.5h-3.8zM20.8 38.6h3.8v9.5h-3.8zM39.4 38.6h3.8v9.5h-3.8zM44.1 38.6h3.8v9.5h-3.8zM24 42.7h16v1.3H24z"/><circle cx="32" cy="43.3" r="2"/>';
         const CAR = '<path d="M24.5 32.6q7.5-1 15 0l2.4 6q1.6 1 1.6 3v3h-23v-3q0-2 1.6-3zM21.5 44h3.5v3.7h-3.5zM39 44h3.5v3.7H39z"/><path d="M25.7 34q6.3-.8 12.6 0l1.6 4H24.1z" fill="#fff"/><circle cx="23.3" cy="41" r="1.4" fill="#fff"/><circle cx="40.7" cy="41" r="1.4" fill="#fff"/><path d="M20.5 43.3h23" stroke="#fff" stroke-width=".7"/>';
 
-        // Numero come sui cartelli: intero grande, decimali piccoli in basso, unità in alto
+        // Larghezza del testo in rapporto al corpo del carattere
+        const textWidth = (text) => [...text].reduce((sum, c) => sum + ({ m: 0.9, w: 0.8, t: 0.4, l: 0.3, '.': 0.3, ',': 0.3, "'": 0.3, '"': 0.5 }[c] ?? 0.6), 0);
+        // La virgola è dei cartelli metrici, le altre unità usano il punto
+        const signDecimal = (value, unit) => unit === 'm' || unit === 't' ? value.replace('.', ',') : value.replace(',', '.');
+        const signLine = (value, unit, x, y, size, maxWidth) => {
+            const text = signDecimal(value, unit) + unit;
+            return `x="${x}" y="${y}" font-size="${Math.min(size, maxWidth / textWidth(text))}" text-anchor="middle">${text}</text>`;
+        };
+
+        // Legge anche le forme sbagliate ma chiare ("33 ft", "5t"): l'avviso resta a parte
+        function signValue(raw, unit) {
+            const feet = unit === 'm' && /^(\d+)(?:'| ?ft)(?: ?(\d+(?:\.\d+)?)(?:"| ?in))?$/.exec(raw);
+            if (feet) return [`${feet[1]}'${feet[2] ? `${feet[2]}"` : ''}`, ''];
+            if (unit === 'm' && /^\d+"$/.test(raw)) return [raw, ''];
+            const m = (unit === 'm' ? /^(\d+(?:[.,]\d+)?) ?(m?)$/ : /^(\d+(?:[.,]\d+)?) ?(t|kg|st|lbs?|cwt|)$/).exec(raw);
+            return m && [m[1], m[2] || unit];
+        }
+
+        // Numero come sui cartelli: intero grande, decimali piccoli in basso, unità
+        // in alto. Piedi e pollici arrivano senza unità e stanno su una riga sola.
         function signNumber(value, unit, centerY, size, maxWidth) {
+            if (!unit) {
+                const s = Math.min(size, maxWidth / textWidth(value));
+                return `<text ${signLine(value, unit, 32, centerY + s * 0.35, size, maxWidth)}`;
+            }
             const [int, dec] = value.split(/[.,]/);
             const small = 0.5;
-            const intWidth = int.length * 0.6;
-            const sideWidth = small * Math.max(dec ? 0.3 + dec.length * 0.6 : 0, unit === 'm' ? 0.9 : 0.4);
+            const intWidth = textWidth(int);
+            const sideWidth = small * Math.max(dec ? textWidth(`,${dec}`) : 0, textWidth(unit));
             const s = Math.min(size, maxWidth / (intWidth + sideWidth));
             const x = 32 + s * (intWidth - sideWidth) / 2;
             const y = centerY + s * 0.35;
             return `<text x="${x}" y="${y}" font-size="${s}" text-anchor="end">${int}</text>`
-                + (dec ? `<text x="${x}" y="${y}" font-size="${s * small}">,${dec}</text>` : '')
+                + (dec ? `<text x="${x}" y="${y}" font-size="${s * small}">${signDecimal(`.${dec}`, unit)}</text>` : '')
                 + `<text x="${x + s * 0.04}" y="${y - s * 0.4}" font-size="${s * small}">${unit}</text>`;
         }
 
         const LIMIT_SIGNS = {
-            'maxweightrating:hgv': ['t', v => place(-2.7, -2.7, 1.12, TRUCK) + `<text x="37.2" y="33.5" font-size="${v.length > 3 ? 8.5 : 11}" fill="#fff" text-anchor="middle">${v.replace('.', ',')}t</text>`],
-            maxweightrating: ['t', v => signNumber(v, 't', 32, 34, 37)],
-            maxweight: ['t', v => signNumber(v, 't', 32, 34, 37)],
-            'maxweight:hgv': ['t', v => signNumber(v, 't', 23.5, 20, 28) + place(12.8, 23, 0.62, TRUCK)],
-            maxaxleload: ['t', v => signNumber(v, 't', 22.5, 19, 27) + AXLE + '<path d="M31.2 32h1.6v3h2.2l-3 4.6-3-4.6h2.2z"/>'],
-            maxheight: ['m', v => (v && signNumber(v, 'm', 32, 31, 37)) + '<path d="M26 11.2q6-2 12 0l-6 6zM26 52.8q6 2 12 0l-6-6z"/>'],
-            maxwidth: ['m', v => signNumber(v, 'm', 32, 28, 28) + '<path d="M11.2 26q-2 6 0 12l6-6zM52.8 26q2 6 0 12l-6-6z"/>'],
-            maxlength: ['m', v => place(1, -4, 1, TRUCK) + `<text x="32" y="48.5" font-size="${v.length > 2 ? 7 : 9}" text-anchor="middle">${v.replace('.', ',')}m</text><path d="M14.5 45.5l5-2.8v2h3v1.6h-3v2zM49.5 45.5l-5-2.8v2h-3v1.6h3v2z"/>`]
+            'maxweightrating:hgv': ['t', (v, u) => place(-2.7, -2.7, 1.12, TRUCK) + `<text fill="#fff" ${signLine(v, u, 37.2, 33.5, 11, 26)}`],
+            maxweightrating: ['t', (v, u) => signNumber(v, u, 32, 34, 37)],
+            maxweight: ['t', (v, u) => signNumber(v, u, 32, 34, 37)],
+            'maxweight:hgv': ['t', (v, u) => signNumber(v, u, 23.5, 20, 28) + place(12.8, 23, 0.62, TRUCK)],
+            maxaxleload: ['t', (v, u) => signNumber(v, u, 22.5, 19, 27) + AXLE + '<path d="M31.2 32h1.6v3h2.2l-3 4.6-3-4.6h2.2z"/>'],
+            maxheight: ['m', (v, u) => (v && signNumber(v, u, 32, 31, 37)) + '<path d="M26 11.2q6-2 12 0l-6 6zM26 52.8q6 2 12 0l-6-6z"/>'],
+            maxwidth: ['m', (v, u) => signNumber(v, u, 32, 28, 28) + '<path d="M11.2 26q-2 6 0 12l6-6zM52.8 26q2 6 0 12l-6-6z"/>'],
+            maxlength: ['m', (v, u) => place(1, -4, 1, TRUCK) + `<text ${signLine(v, u, 32, 48.5, 9, 18)}<path d="M14.5 45.5l5-2.8v2h3v1.6h-3v2zM49.5 45.5l-5-2.8v2h-3v1.6h3v2z"/>`]
         };
         const BAN_SIGNS = {
             hgv: place(0.6, 0.6, 1, TRUCK),
@@ -918,9 +944,8 @@
                 if (t[key] === 'no') html += sign(lang.bans[key], drawing);
             }
             for (const [key, [unit, draw]] of Object.entries(LIMIT_SIGNS)) {
-                const m = /^(\d+(?:[.,]\d+)?) ?([mt]?)$/.exec(t[key] || '');
-                if (!m || (m[2] && m[2] !== unit)) continue;
-                html += sign(`${key} ${m[1].replace('.', ',')} ${unit}`, draw(m[1]));
+                const value = signValue(t[key] || '', unit);
+                if (value) html += sign(escapeHtml(`${key} ${signDecimal(...value)} ${value[1]}`.trim()), draw(...value));
             }
             return html && `<div class="signs">${html}</div>`;
         }
