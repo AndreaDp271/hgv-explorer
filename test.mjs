@@ -34,6 +34,12 @@ const advice = t => tagAdvice(t, found(t)).length;
 for (const t of [{ maxweight: '3,5' }, { maxweight: '3.5t' }, { 'maxweight:hgv': '5' }, { 'hgv:conditional': 'no @ (weight>7.5)' }]) assert.equal(advice(t), 1, JSON.stringify(t));
 for (const t of [{ maxweight: '3.5' }, { maxweight: '5 t' }, { maxheight: `6'7"` }, { maxheight: 'default' }, { 'maxweightrating:hgv': '7.5' }]) assert.equal(advice(t), 0, JSON.stringify(t));
 
+// L'avviso parla di metri e piedi per le misure, di tonnellate per i pesi
+for (const [k, v, text] of [['maxlength', '33 ft', 'badSize'], ['maxheight', '3 t', 'badSize'], ['maxaxleload', '5t', 'badWeight'], ['maxweightrating:hgv', '7,5', 'badWeight']]) {
+    assert.deepEqual(tagAdvice({ [k]: v }, [k]), [LANGS.it[text].replace('{key}', k)]);
+}
+assert.equal(advice({ maxlength: `33'0"` }), 0);
+
 assert.match(signsFor({ maxheight: '3.8 m' }), />3<.*>,8<.*>m</);
 assert.equal(signsFor({ maxheight: '<b>' }), '');
 assert.match(signsFor({ hgv: 'local;delivery' }), /traffico.*scarico/);

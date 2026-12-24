@@ -298,7 +298,8 @@
                 unnamed: "Strada senza nome",
                 heightBar: "Barra limitatrice di altezza",
                 exceptions: "Ci sono orari o eccezioni: vedi i tag :conditional.",
-                badValue: "{key}: il valore va scritto con il punto e con uno spazio prima dell'unità, per esempio 3.5 oppure 3.5 t.",
+                badSize: "{key}: le misure vanno scritte in metri, con il punto, per esempio 3.5, oppure in piedi e pollici, per esempio 33'0\".",
+                badWeight: "{key}: i pesi vanno scritti in tonnellate, con il punto, per esempio 3.5. Se aggiungi l'unità, metti uno spazio prima: 3.5 t.",
                 useRating: "Se il cartello mostra un camion con il peso, il tag giusto è maxweightrating:hgv.",
                 editBtn: "Modifica su OpenStreetMap",
                 searching: "Cerco…",
@@ -395,7 +396,8 @@
                 unnamed: "Unnamed road",
                 heightBar: "Height restriction bar",
                 exceptions: "Times or exceptions apply: see the :conditional tags.",
-                badValue: "{key}: write the value with a decimal point and a space before the unit, for example 3.5 or 3.5 t.",
+                badSize: "{key}: write sizes in metres with a decimal point, for example 3.5, or in feet and inches, for example 33'0\".",
+                badWeight: "{key}: write weights in tonnes with a decimal point, for example 3.5. If you add the unit, put a space before it: 3.5 t.",
                 useRating: "If the sign shows a truck with a weight on it, the right tag is maxweightrating:hgv.",
                 editBtn: "Edit on OpenStreetMap",
                 searching: "Searching…",
@@ -835,9 +837,10 @@
         // Errori di mappatura descritti sulla wiki, da segnalare nel popup
         function tagAdvice(t, tagsFound) {
             const advice = [];
-            const badValue = tagsFound.find(k => /^max(?!speed)[a-z]+(:hgv)?(:forward|:backward)?$/.test(k)
-                && /^\d/.test(t[k]) && !/^\d+(\.\d+)?( (m|t|kg|st|lbs|cwt))?$|^\d+'\d+"$/.test(t[k]));
-            if (badValue) advice.push(lang.badValue.replace('{key}', badValue));
+            const isWeight = (k) => /weight|load/.test(k);
+            const badValue = tagsFound.find(k => /^max(?!speed)[a-z]+(:hgv)?(:forward|:backward)?$/.test(k) && /^\d/.test(t[k])
+                && !(isWeight(k) ? /^\d+(\.\d+)?( (t|kg|st|lbs|cwt))?$/ : /^\d+(\.\d+)?( m)?$|^\d+'\d+"$/).test(t[k]));
+            if (badValue) advice.push((isWeight(badValue) ? lang.badWeight : lang.badSize).replace('{key}', badValue));
             if (tagsFound.some(k => k.startsWith('maxweight:hgv') || (/^(hgv|maxweight):conditional$/.test(k) && /weight *[<>]/.test(t[k])))) {
                 advice.push(lang.useRating);
             }
