@@ -3,794 +3,449 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>OSM HGV Limits - Smart Mapper</title>
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%9A%9B%3C/text%3E%3C/svg%3E">
+    <title>HGV Explorer: limiti per i mezzi pesanti</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='32' fill='%23d40000'/%3E%3Ccircle cx='32' cy='32' r='24' fill='%23fff'/%3E%3Cpath d='M23 21h28v15H23zM14 26h8v11h29v4H11v-8z'/%3E%3Ccircle cx='19' cy='41' r='5'/%3E%3Ccircle cx='42' cy='41' r='5'/%3E%3C/svg%3E">
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;700;800&display=swap">
 
     <!-- Leaflet CSS -->
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
 
     <style>
         :root {
-            --bg-page: #171a1f;
-            --overlay-bg: rgba(22, 26, 32, 0.82);
-            --overlay-border: rgba(255, 255, 255, 0.09);
-            --text-main: #f5f7fb;
-            --text-muted: #9aa3b2;
-            --input-bg: rgba(255, 255, 255, 0.05);
-            --input-focus-bg: rgba(255, 255, 255, 0.08);
-            --btn-bg: rgba(255, 255, 255, 0.06);
-            --btn-hover-bg: rgba(255, 255, 255, 0.12);
-            --panel-bg: rgba(22, 26, 32, 0.9);
-            --table-bg: rgba(255, 255, 255, 0.03);
-            --table-border: rgba(255, 255, 255, 0.06);
-            --popup-bg: #1c212b;
-            --popup-border: rgba(255, 255, 255, 0.1);
-            --card-shadow: 0 18px 50px -12px rgba(0,0,0,0.6), 0 2px 6px rgba(0,0,0,0.3);
-            --accent: #ffcc00;
-            --accent-hover: #ffd83d;
-            --accent-glow: rgba(255, 204, 0, 0.35);
-            --accent-contrast: #111;
-            --link-key: #88ccff;
-            --link-value: #ccff88;
-            --badge-has-data-bg: rgba(57, 255, 136, 0.14);
-            --badge-has-data-fg: #5dffa0;
-            --badge-missing-bg: rgba(255, 77, 77, 0.14);
-            --badge-missing-fg: #ff7b7b;
-            --theme-toggle-bg: rgba(255, 255, 255, 0.16);
-            --line-allowed: #39ff88;
-            --line-designated: #4ea1ff;
-            --line-local: #ff59db;
-            --line-limits: #ffb347;
-            --line-forbidden: #ff4d4d;
-            --line-missing: rgba(232, 238, 248, 0.42);
-            --line-missing-border: #8a96ab;
-            --ease-out: cubic-bezier(.22, 1, .36, 1);
-            --ease-spring: cubic-bezier(.34, 1.56, .64, 1);
-            --font-ui: 'Barlow', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-            --font-mono: 'JetBrains Mono', ui-monospace, Consolas, monospace;
+            color-scheme: light;
+            --bg: #fff;
+            --text: #1d1f21;
+            --muted: #5c6166;
+            --rule: #d5d8db;
+            --field: #8a9096;
+            --link: #0b57a4;
+            --sign-blue: #0b57a4;
+
+            /* Uguali nei due temi: lo sfondo mappa si sceglie a parte */
+            --line-allowed: #16924b;
+            --line-designated: #2b78e0;
+            --line-local: #a63bb5;
+            --line-limits: #e07800;
+            --line-forbidden: #d8142f;
+            --line-checked: #5f7f8c;
+            --line-missing: #7b838c;
         }
 
-        body.light-theme {
-            --bg-page: #eef2f7;
-            --overlay-bg: rgba(255, 255, 255, 0.84);
-            --overlay-border: rgba(20, 35, 60, 0.1);
-            --text-main: #1c2430;
-            --text-muted: #5d6879;
-            --input-bg: rgba(20, 35, 60, 0.04);
-            --input-focus-bg: #ffffff;
-            --btn-bg: rgba(20, 35, 60, 0.05);
-            --btn-hover-bg: rgba(20, 35, 60, 0.1);
-            --panel-bg: rgba(255, 255, 255, 0.92);
-            --table-bg: rgba(20, 35, 60, 0.03);
-            --table-border: rgba(20, 35, 60, 0.07);
-            --popup-bg: #ffffff;
-            --popup-border: rgba(20, 35, 60, 0.12);
-            --card-shadow: 0 18px 50px -14px rgba(24, 38, 61, 0.35), 0 2px 6px rgba(24, 38, 61, 0.1);
-            --accent-glow: rgba(230, 170, 0, 0.35);
-            --theme-toggle-bg: rgba(20, 35, 60, 0.18);
-            --line-allowed: #0b9449;
-            --line-designated: #1f63d0;
-            --line-local: #a70f8d;
-            --line-limits: #b76900;
-            --line-forbidden: #c62828;
-            --line-missing: rgba(58, 72, 92, 0.5);
-            --line-missing-border: #4f5e74;
-            --link-key: #1f4f9d;
-            --link-value: #2f7a15;
-            --badge-has-data-bg: rgba(11, 148, 73, 0.12);
-            --badge-has-data-fg: #0a7a3c;
-            --badge-missing-bg: rgba(198, 40, 40, 0.1);
-            --badge-missing-fg: #b02222;
+        body.dark-theme {
+            color-scheme: dark;
+            --bg: #202224;
+            --text: #ececea;
+            --muted: #a8adb2;
+            --rule: #3b3f43;
+            --field: #747a80;
+            --link: #8bbcf2;
         }
 
-        * { -webkit-tap-highlight-color: transparent; }
+        * { box-sizing: border-box; }
+
+        html, body { height: 100%; }
 
         body {
             margin: 0;
-            padding: 0;
-            background-color: var(--bg-page);
-            color: var(--text-main);
-            font-family: var(--font-ui);
-            overflow: hidden;
+            display: flex;
+            background: var(--bg);
+            color: var(--text);
+            font: 400 15px/1.4 Overpass, 'Segoe UI', Arial, sans-serif;
+        }
+
+        #panel {
+            width: 320px;
+            flex: none;
+            padding: 12px 16px 16px;
+            overflow-y: auto;
+            border-right: 1px solid var(--rule);
         }
 
         #map {
-            width: 100vw;
-            height: 100vh;
-            z-index: 1;
-            background: var(--bg-page);
-            font-family: var(--font-ui);
+            flex: 1;
+            min-width: 0;
+            z-index: 0;
+            background: var(--bg);
+            font-family: inherit;
         }
 
         .dark-basemap-tiles {
             filter: invert(1) hue-rotate(180deg) brightness(0.92) contrast(0.9) saturate(0.85);
         }
 
-        /* Transizione morbida al cambio tema */
-        #ui-overlay, #info-panel, #info-btn, .search-input, .icon-btn, .basemap-select, .slider,
-        .leaflet-bar a, .leaflet-popup-content-wrapper, .leaflet-popup-tip {
-            transition: background-color .35s ease, border-color .35s ease, color .35s ease, box-shadow .35s ease, transform .25s var(--ease-out);
-        }
+        a { color: var(--link); }
+        :focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
 
-        .glass {
-            background: var(--overlay-bg);
-            border: 1px solid var(--overlay-border);
-            box-shadow: var(--card-shadow);
-            backdrop-filter: blur(16px) saturate(1.4);
-            -webkit-backdrop-filter: blur(16px) saturate(1.4);
-        }
-
-        /* Overlay UI Principale */
-        #ui-overlay {
-            position: absolute;
-            top: 20px;
-            left: 20px;
-            z-index: 2000;
-            padding: 18px 16px 14px;
-            border-radius: 18px;
-            color: var(--text-main);
-            width: 310px;
-            box-sizing: border-box;
-            overflow: hidden;
-            pointer-events: auto;
-            animation: card-in .7s var(--ease-out) both;
-        }
-
-        /* Barra "lavori in corso" in cima alla card: si anima durante i caricamenti */
-        #ui-overlay::before {
-            content: "";
-            position: absolute;
-            inset: 0 0 auto 0;
-            height: 3px;
-            background: repeating-linear-gradient(-45deg, var(--accent) 0 8px, transparent 8px 16px);
-            background-size: 22.6px 100%;
-            opacity: .35;
-            transition: opacity .3s ease;
-        }
-        #ui-overlay.is-loading::before {
-            opacity: 1;
-            animation: stripes .5s linear infinite;
-        }
-
-        #ui-overlay > * { animation: fade-up .6s var(--ease-out) both; }
-        #ui-overlay > :nth-child(2) { animation-delay: .08s; }
-        #ui-overlay > :nth-child(3) { animation-delay: .14s; }
-        #ui-overlay > :nth-child(4) { animation-delay: .2s; }
-        #ui-overlay > :nth-child(5) { animation-delay: .26s; }
-        #ui-overlay > :nth-child(6) { animation-delay: .32s; }
-
-        .brand {
-            display: flex;
-            align-items: center;
-            gap: 11px;
-            margin-bottom: 14px;
-        }
-
-        .logo {
-            width: 38px;
-            height: 38px;
-            border-radius: 11px;
-            background: var(--accent);
-            color: var(--accent-contrast);
-            display: grid;
-            place-items: center;
-            flex-shrink: 0;
-            box-shadow: 0 6px 18px -4px var(--accent-glow);
-            overflow: hidden;
-        }
-        .logo svg { width: 24px; height: 24px; }
-        .is-loading .logo svg { animation: truck-bob .35s ease-in-out infinite alternate; }
-
-        h1 {
-            margin: 0;
-            font-size: 1.15rem;
-            font-weight: 800;
-            letter-spacing: .02em;
-            line-height: 1.05;
-            text-transform: uppercase;
-        }
-        h1 span { color: var(--accent); }
-        .subtitle {
-            font-size: .72rem;
-            color: var(--text-muted);
-            letter-spacing: .04em;
-            margin-top: 2px;
-        }
-
-        .search-container {
-            display: flex;
-            gap: 6px;
-            margin-bottom: 12px;
-            pointer-events: auto;
-        }
-
-        .search-input-wrap {
-            position: relative;
-            flex-grow: 1;
-            display: flex;
-        }
-
-        .search-input {
-            flex-grow: 1;
-            width: 100%;
-            box-sizing: border-box;
-            background: var(--input-bg);
-            border: 1px solid var(--overlay-border);
-            border-radius: 10px;
-            padding: 9px 30px 9px 12px;
-            color: var(--text-main);
-            font: 500 .85rem var(--font-ui);
-            outline: none;
-            pointer-events: auto;
-        }
-        .search-input::placeholder { color: var(--text-muted); }
-
-        .search-input:focus {
-            border-color: var(--accent);
-            background: var(--input-focus-bg);
-            box-shadow: 0 0 0 3px var(--accent-glow);
-        }
-
-        .search-clear {
-            position: absolute;
-            right: 4px;
-            top: 50%;
-            transform: translateY(-50%);
-            background: none;
-            border: none;
-            color: var(--text-muted);
-            cursor: pointer;
-            font-size: .75rem;
-            padding: 4px 6px;
-            pointer-events: auto;
-            animation: line-fade .2s ease;
-        }
-        .search-clear:hover { color: var(--text-main); }
-
-        .icon-btn {
-            background: var(--btn-bg);
-            border: 1px solid var(--overlay-border);
-            color: var(--text-main);
-            width: 38px;
-            height: 38px;
-            border-radius: 10px;
-            cursor: pointer;
-            display: grid;
-            place-items: center;
-            flex-shrink: 0;
-            position: relative;
-            pointer-events: auto;
-        }
-        .icon-btn svg { width: 18px; height: 18px; }
-        .icon-btn:hover { background: var(--btn-hover-bg); color: var(--accent); transform: translateY(-1px); }
-        .icon-btn:active { transform: scale(.92); }
-        .icon-btn:focus-visible, #info-btn:focus-visible, .btn-edit:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-        .icon-btn.gps-btn { background: var(--accent); color: var(--accent-contrast); border-color: transparent; box-shadow: 0 6px 16px -6px var(--accent-glow); }
-        .icon-btn.gps-btn:hover { background: var(--accent-hover); color: var(--accent-contrast); }
-        .icon-btn.gps-btn.is-busy::after {
-            content: "";
-            position: absolute;
-            inset: -1px;
-            border-radius: inherit;
-            border: 2px solid var(--accent);
-            animation: ring 1.2s var(--ease-out) infinite;
-        }
-        .icon-btn.gps-btn.is-busy svg { animation: spin 1.6s linear infinite; }
-
-        #status-bar {
-            font-size: .78rem;
-            font-weight: 500;
-            color: var(--text-muted);
-            margin-bottom: 4px;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            min-height: 18px;
-            padding: 6px 10px;
+        /* Titolo come un cartello di indicazione: fondo blu, filetto bianco interno */
+        .title-sign {
+            margin: 0 -4px 14px;
+            padding: 12px 14px 9px;
+            border: 3px solid var(--sign-blue);
             border-radius: 8px;
-            background: var(--input-bg);
+            background: var(--sign-blue);
+            box-shadow: inset 0 0 0 2px #fff;
+            color: #fff;
         }
-        #status-text.flash { animation: status-in .4s var(--ease-out); }
-
-        .spinner {
-            width: 10px;
-            height: 10px;
-            border-radius: 50%;
-            border: 2px solid var(--overlay-border);
-            border-top-color: var(--accent);
-            animation: spin 0.7s linear infinite;
-            flex-shrink: 0;
+        h1 { margin: 0; font-size: 24px; font-weight: 700; line-height: 1.1; }
+        .title-sign p { margin: 2px 0 0; font-size: 14px; }
+        .title-sign.alt {
+            background: linear-gradient(#5bcefa 20%, #f5a9b8 20% 40%, #fff 40% 60%, #f5a9b8 60% 80%, #5bcefa 80%);
+            color: #1d1f21;
         }
 
-        .toggle-container {
-            margin-top: 10px;
-            padding-top: 10px;
-            border-top: 1px solid var(--overlay-border);
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            font-size: .82rem;
-            font-weight: 500;
+        h2 { margin: 20px 0 6px; font-size: 16px; font-weight: 700; }
+        h3 { margin: 12px 0 2px; font-size: 14px; font-weight: 600; color: var(--muted); }
+
+        #search-form { display: flex; gap: 6px; }
+
+        input[type="search"], select, button {
+            height: 40px;
+            border: 1px solid var(--field);
+            border-radius: 4px;
+            background: var(--bg);
+            color: var(--text);
+            font: inherit;
         }
+        input[type="search"] { flex: 1; min-width: 0; padding: 0 10px; font-size: 16px; }
+        select { height: 34px; padding: 0 6px; }
+        button { width: 40px; flex: none; padding: 0; display: grid; place-items: center; cursor: pointer; }
+        button:hover { border-color: var(--link); color: var(--link); }
+        button:disabled { opacity: .5; cursor: progress; }
+        button svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 
-        .basemap-select {
-            background: var(--input-bg);
-            border: 1px solid var(--overlay-border);
-            border-radius: 8px;
-            padding: 5px 8px;
-            color: var(--text-main);
-            font: 600 .78rem var(--font-ui);
-            outline: none;
-            cursor: pointer;
-            pointer-events: auto;
-        }
-        .basemap-select option { background: var(--popup-bg); color: var(--text-main); }
-        .basemap-select:hover { background: var(--btn-hover-bg); }
-        .basemap-select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow); }
+        #status-text { min-height: 21px; margin: 8px 0 0; font-size: 14px; color: var(--muted); }
 
-        .switch {
-            position: relative;
-            display: inline-block;
-            width: 38px;
-            height: 22px;
-        }
+        summary { display: none; }
 
-        .switch input { opacity: 0; width: 0; height: 0; }
+        .legend-list { list-style: none; margin: 0; padding: 0; }
+        .legend-list li { display: flex; align-items: center; gap: 12px; padding: 4px 0; }
+        .swatch { width: 28px; flex: none; border-top: 5px solid; }
+        .swatch.checked { border-top: 2px solid var(--line-checked); }
+        .swatch.missing { border-top: 2px dashed var(--line-missing); }
 
-        .slider {
-            position: absolute;
-            cursor: pointer;
-            inset: 0;
-            background-color: var(--theme-toggle-bg);
-            border-radius: 22px;
-        }
+        .option { display: flex; align-items: center; justify-content: space-between; min-height: 38px; }
+        input[type="checkbox"] { width: 18px; height: 18px; margin: 0; accent-color: var(--sign-blue); }
 
-        .slider:before {
-            position: absolute;
-            content: "";
-            height: 16px; width: 16px;
-            left: 3px; bottom: 3px;
-            background-color: #fff;
-            border-radius: 50%;
-            box-shadow: 0 2px 4px rgba(0,0,0,.3);
-            transition: transform .35s var(--ease-spring), width .2s ease;
-        }
-        .switch:active .slider:before { width: 20px; }
-
-        input:checked + .slider { background-color: var(--accent); box-shadow: 0 0 12px -2px var(--accent-glow); }
-        input:checked + .slider:before { transform: translateX(16px); }
-        .switch:active input:checked + .slider:before { transform: translateX(12px); }
-        input:focus-visible + .slider { outline: 2px solid var(--accent); outline-offset: 2px; }
-
-        /* Pulsante Info Legenda */
-        #info-btn {
-            position: absolute;
-            top: 20px;
-            right: 20px;
-            z-index: 2001;
-            width: 46px;
-            height: 46px;
-            border-radius: 50%;
-            background: var(--accent);
-            color: var(--accent-contrast);
-            border: none;
-            font: 800 1.25rem var(--font-ui);
-            cursor: pointer;
-            box-shadow: 0 8px 22px -6px var(--accent-glow), 0 3px 10px rgba(0,0,0,.35);
-            display: grid;
-            place-items: center;
-            pointer-events: auto;
-            animation: pop-in .6s .3s var(--ease-spring) backwards;
-        }
-        #info-btn:hover { transform: scale(1.08); }
-        #info-btn:active { transform: scale(.94); }
-        #info-btn span { grid-area: 1 / 1; transition: transform .4s var(--ease-spring), opacity .25s ease; }
-        #info-btn .i-x { opacity: 0; transform: rotate(-90deg) scale(.5); }
-        #info-btn.open { background: var(--popup-bg); color: var(--text-main); }
-        #info-btn.open .i-q { opacity: 0; transform: rotate(90deg) scale(.5); }
-        #info-btn.open .i-x { opacity: 1; transform: none; }
-
-        /* Pannello Legenda */
-        #info-panel {
-            position: absolute;
-            top: 78px;
-            right: 20px;
-            z-index: 2000;
-            background: var(--panel-bg);
-            border-radius: 18px;
-            width: 330px;
-            max-height: 80vh;
-            box-sizing: border-box;
-            padding: 20px;
-            color: var(--text-main);
-            overflow-y: auto;
-            pointer-events: none;
-            visibility: hidden;
-            opacity: 0;
-            transform: translateY(-10px) scale(.96);
-            transform-origin: top right;
-            transition: opacity .25s ease, transform .35s var(--ease-out), visibility 0s .35s, background-color .35s ease;
-        }
-        #info-panel.open {
-            pointer-events: auto;
-            visibility: visible;
-            opacity: 1;
-            transform: none;
-            transition: opacity .25s ease, transform .45s var(--ease-spring), visibility 0s, background-color .35s ease;
-        }
-        #info-panel > * { opacity: 0; transform: translateY(6px); transition: opacity .3s ease, transform .4s var(--ease-out); }
-        #info-panel.open > * { opacity: 1; transform: none; }
-        #info-panel.open > :nth-child(2) { transition-delay: .03s; }
-        #info-panel.open > :nth-child(3) { transition-delay: .06s; }
-        #info-panel.open > :nth-child(4) { transition-delay: .09s; }
-        #info-panel.open > :nth-child(5) { transition-delay: .12s; }
-        #info-panel.open > :nth-child(6) { transition-delay: .15s; }
-        #info-panel.open > :nth-child(7) { transition-delay: .18s; }
-        #info-panel.open > :nth-child(8) { transition-delay: .21s; }
-        #info-panel.open > :nth-child(n+9) { transition-delay: .24s; }
-
-        .legend-title {
-            color: var(--accent);
-            font-size: .8rem;
-            font-weight: 800;
-            letter-spacing: .12em;
-            margin-bottom: 12px;
-            border-bottom: 1px solid var(--overlay-border);
-            padding-bottom: 6px;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-        }
-        .legend-title.sub { font-size: .7rem; color: var(--text-muted); border: none; margin-bottom: 6px; padding-bottom: 0; }
-        .legend-note { font-size: .78rem; color: var(--text-muted); margin-top: 0; }
-
-        .legend-list { list-style: none; padding: 0; margin: 0 0 20px 0; font-size: .85rem; font-weight: 500; }
-        .legend-item {
-            display: flex; align-items: center; gap: 12px;
-            padding: 6px 8px; margin: 0 -8px 2px; border-radius: 8px;
-            transition: background-color .2s ease;
-        }
-        .legend-item:hover { background: var(--btn-bg); }
-        .color-box { width: 26px; height: 5px; border-radius: 3px; flex-shrink: 0; transition: transform .3s var(--ease-spring); }
-        .legend-item:hover .color-box { transform: scaleX(1.25); }
-        .color-box.allowed { background: var(--line-allowed); box-shadow: 0 0 8px var(--line-allowed); }
-        .color-box.designated { background: var(--line-designated); box-shadow: 0 0 8px var(--line-designated); }
-        .color-box.local { background: var(--line-local); box-shadow: 0 0 8px var(--line-local); }
-        .color-box.limits { background: var(--line-limits); box-shadow: 0 0 8px var(--line-limits); }
-        .color-box.forbidden { background: var(--line-forbidden); box-shadow: 0 0 8px var(--line-forbidden); }
-        .color-box.missing { height: 3px; background: repeating-linear-gradient(90deg, var(--line-missing-border) 0 5px, transparent 5px 9px); }
-        body.light-theme .color-box { box-shadow: none; }
-
-        .guide-table { width: 100%; border-collapse: collapse; font-size: .75rem; margin-bottom: 15px; background: var(--table-bg); border-radius: 8px; overflow: hidden; }
-        .guide-table td { padding: 7px 10px; border-bottom: 1px solid var(--table-border); transition: background-color .15s ease; }
-        .guide-table tr:last-child td { border-bottom: none; }
-        .guide-table tr:hover td { background: var(--btn-bg); }
-        .guide-key { color: var(--link-key); font-family: var(--font-mono); font-size: .72rem; }
-        .guide-val { color: var(--text-muted); text-align: right; }
+        .tag-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+        .tag-table th, .tag-table td { padding: 5px 0; border-bottom: 1px solid var(--rule); text-align: left; vertical-align: top; }
+        .tag-table th { font-weight: 600; }
+        .tag-table :first-child { padding-right: 12px; }
+        .tag-table + .note { margin-top: 10px; }
+        .sign-guide { list-style: none; margin: 8px 0 0; padding: 0; font-size: 14px; }
+        .sign-guide li { display: flex; align-items: center; gap: 12px; padding: 5px 0; }
+        .sign-guide b { overflow-wrap: anywhere; }
+        .sign-guide .signs { flex: none; margin: 0; }
+        .sign-guide .sign { width: 60px; }
+        .sign-marker .sign { width: 100%; height: 100%; }
+        .tag-table td { color: var(--muted); }
+        .note { margin: 0; font-size: 14px; color: var(--muted); }
 
         /* Popup */
-        .leaflet-popup-content-wrapper {
-            background: var(--popup-bg);
-            color: var(--text-main);
-            border: 1px solid var(--popup-border);
-            border-radius: 14px;
-            box-shadow: var(--card-shadow);
-            width: 300px !important;
-            font-family: var(--font-ui);
-            transform-origin: bottom center;
-            animation: popup-in .45s var(--ease-spring);
-        }
-        .leaflet-popup-content { margin: 16px; font-size: .85rem; }
-        .leaflet-popup-tip { background: var(--popup-bg); border: 1px solid var(--popup-border); box-shadow: none; }
-        .leaflet-popup-tip-container { animation: line-fade .3s .1s ease backwards; }
-        .leaflet-container a.leaflet-popup-close-button {
-            top: 10px; right: 10px;
-            width: 26px; height: 26px;
-            border-radius: 50%;
-            color: var(--text-muted);
-            font: 400 18px/26px var(--font-ui);
-            transition: background-color .2s ease, color .2s ease, transform .3s var(--ease-spring);
-        }
-        .leaflet-container a.leaflet-popup-close-button:hover { background: var(--btn-hover-bg); color: var(--text-main); transform: rotate(90deg); }
-
-        .data-badge {
-            display: inline-flex;
-            align-items: center;
-            gap: 7px;
-            font-size: .68rem;
-            padding: 4px 10px;
-            border-radius: 999px;
-            margin-bottom: 12px;
-            font-weight: 700;
-            letter-spacing: .08em;
-            text-transform: uppercase;
-        }
-        .data-badge::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; animation: dot-pulse 1.8s ease-out infinite; }
-        .data-badge.has-data { background: var(--badge-has-data-bg); color: var(--badge-has-data-fg); }
-        .data-badge.missing { background: var(--badge-missing-bg); color: var(--badge-missing-fg); }
-
-        .table-container {
-            max-height: 200px;
-            overflow-y: auto;
-            background: var(--table-bg);
-            border: 1px solid var(--table-border);
-            border-radius: 10px;
-        }
-        .data-table { width: 100%; border-collapse: collapse; font-size: .75rem; }
-        .table-header td { color: var(--text-muted); padding: 8px 10px; font-weight: 700; letter-spacing: .1em; font-size: .64rem; text-align: left; border-bottom: 1px solid var(--table-border); }
-        .table-row { border-bottom: 1px solid var(--table-border); animation: row-in .4s var(--ease-out) both; }
-        .table-row:last-child { border-bottom: none; }
-        .table-row:nth-child(2) { animation-delay: .06s; }
-        .table-row:nth-child(3) { animation-delay: .1s; }
-        .table-row:nth-child(4) { animation-delay: .14s; }
-        .table-row:nth-child(5) { animation-delay: .18s; }
-        .table-row:nth-child(n+6) { animation-delay: .22s; }
-        .table-key { padding: 7px 10px; color: var(--link-key); font-family: var(--font-mono); font-size: .7rem; }
-        .table-val { padding: 7px 10px; color: var(--link-value); text-align: right; font-family: var(--font-mono); font-weight: 600; font-size: .72rem; }
-
-        .leaflet-container a.btn-edit, .btn-edit {
-            position: relative;
-            overflow: hidden;
-            display: block; width: 100%; box-sizing: border-box; text-align: center;
-            background: var(--accent); color: var(--accent-contrast); text-decoration: none;
-            padding: 11px; border-radius: 10px; font-size: .85rem;
-            font-weight: 700; letter-spacing: .02em; margin-top: 14px;
-            box-shadow: 0 6px 16px -6px var(--accent-glow);
-            transition: transform .25s var(--ease-out), box-shadow .25s ease, background-color .2s ease;
-        }
-        .btn-edit::after {
-            content: "";
-            position: absolute;
-            inset: 0;
-            background: linear-gradient(110deg, transparent 30%, rgba(255,255,255,.55) 50%, transparent 70%);
-            transform: translateX(-100%);
-        }
-        .btn-edit:hover { background: var(--accent-hover); transform: translateY(-2px); box-shadow: 0 10px 22px -6px var(--accent-glow); }
-        .btn-edit:hover::after { transform: translateX(100%); transition: transform .7s ease; }
-        .btn-edit:active { transform: scale(.98); }
+        .leaflet-popup-content-wrapper, .leaflet-popup-tip { background: var(--bg); color: var(--text); }
+        .leaflet-popup-content-wrapper { border-radius: 6px; }
+        .leaflet-popup-content { margin: 14px 16px; font: 15px/1.4 Overpass, 'Segoe UI', Arial, sans-serif; }
+        .leaflet-popup-content h2 { margin: 0 20px 2px 0; font-size: 17px; line-height: 1.25; }
+        .popup-kind { display: flex; align-items: center; gap: 8px; }
+        .leaflet-container .popup-kind, .leaflet-container .note { margin: 0; }
+        .leaflet-container .advice { margin: 0 0 10px; padding-left: 10px; border-left: 3px solid var(--line-limits); }
+        .signs { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+        .sign { width: 68px; height: auto; }
+        .sign { display: block; }
+        .sign text { font-family: Overpass, Arial, sans-serif; font-weight: 800; }
+        .popup-tags { max-height: 180px; margin: 10px 0 12px; padding-right: 8px; overflow-y: auto; }
+        .popup-tags td { color: var(--text); text-align: right; overflow-wrap: anywhere; }
+        .leaflet-container .edit-link { display: inline-block; margin-top: 4px; color: var(--link); font-weight: 600; }
 
         /* Controlli Leaflet a tema */
-        .leaflet-bar { border: none !important; box-shadow: var(--card-shadow) !important; border-radius: 12px !important; overflow: hidden; }
-        .leaflet-bar a, .leaflet-bar a:hover {
-            background: var(--overlay-bg);
-            color: var(--text-main);
-            border-bottom-color: var(--overlay-border);
-            width: 36px; height: 36px; line-height: 36px;
-            backdrop-filter: blur(16px);
-            -webkit-backdrop-filter: blur(16px);
-        }
-        .leaflet-bar a:hover { background: var(--panel-bg); color: var(--accent); }
-        .leaflet-control-scale-line {
-            background: var(--overlay-bg);
-            color: var(--text-main);
-            border-color: var(--text-muted);
-            font-family: var(--font-ui);
-            font-weight: 600;
-            backdrop-filter: blur(8px);
-        }
-        .leaflet-control-attribution { background: var(--overlay-bg) !important; color: var(--text-muted); border-top-left-radius: 8px; backdrop-filter: blur(8px); }
-        .leaflet-control-attribution a { color: var(--link-key); }
+        .leaflet-bar a, .leaflet-bar a:hover, .leaflet-bar a.leaflet-disabled { background: var(--bg); color: var(--text); border-color: var(--rule); }
+        .leaflet-container .leaflet-control-attribution, .leaflet-control-scale-line { background: var(--bg); color: var(--muted); text-shadow: none; }
+        .leaflet-container .leaflet-control-attribution a { color: var(--link); }
 
-        /* Linee HGV: ingresso animato dei nuovi tratti */
-        .hgv-line { transition: opacity .2s ease; }
-        .hgv-fade { animation: line-fade .6s ease both; }
-        .hgv-draw { stroke-dasharray: 1; animation: line-draw 1s var(--ease-out) both; }
-        .hgv-line.is-hover { filter: drop-shadow(0 0 5px rgba(255, 255, 255, .55)); }
-        body.light-theme .hgv-line.is-hover { filter: drop-shadow(0 0 4px rgba(0, 0, 0, .35)); }
+        .loc-marker { border: 3px solid #fff; border-radius: 50%; background: #2b78e0; box-shadow: 0 0 0 1px #1d1f21; }
 
-        /* Marker posizione GPS */
-        .loc-marker span {
-            position: absolute;
-            inset: 0;
-            border-radius: 50%;
-            background: #2f8cff;
-            border: 3px solid #fff;
-            box-shadow: 0 2px 8px rgba(0,0,0,.4);
-            box-sizing: border-box;
-        }
-        .loc-marker::before {
-            content: "";
-            position: absolute;
-            inset: 0;
-            border-radius: 50%;
-            background: rgba(47, 140, 255, .45);
-            animation: loc-pulse 2s ease-out infinite;
-        }
-
-        #info-panel::-webkit-scrollbar, .table-container::-webkit-scrollbar { width: 4px; }
-        #info-panel::-webkit-scrollbar-thumb, .table-container::-webkit-scrollbar-thumb { background: var(--btn-hover-bg); border-radius: 2px; }
-
-        @keyframes spin { to { transform: rotate(360deg); } }
-        @keyframes card-in { from { opacity: 0; transform: translateY(-14px) scale(.97); } }
-        @keyframes fade-up { from { opacity: 0; transform: translateY(8px); } }
-        @keyframes pop-in { from { opacity: 0; transform: scale(.4); } }
-        @keyframes popup-in { from { opacity: 0; transform: translateY(8px) scale(.9); } }
-        @keyframes row-in { from { opacity: 0; transform: translateX(-6px); } }
-        @keyframes status-in { from { opacity: 0; transform: translateY(4px); } }
-        @keyframes stripes { to { background-position: 22.6px 0; } }
-        @keyframes truck-bob { to { transform: translateY(-1.5px); } }
-        @keyframes ring { from { opacity: .9; transform: scale(1); } to { opacity: 0; transform: scale(1.5); } }
-        @keyframes dot-pulse { 0% { box-shadow: 0 0 0 0 currentColor; } 70%, 100% { box-shadow: 0 0 0 5px transparent; } }
-        @keyframes loc-pulse { from { transform: scale(1); opacity: 1; } to { transform: scale(3.2); opacity: 0; } }
-        @keyframes line-fade { from { opacity: 0; } }
-        @keyframes line-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
-
-        @media (max-width: 520px) {
-            #ui-overlay {
-                top: 10px;
-                left: 10px;
-                right: 66px;
-                width: auto;
-            }
-            #info-btn { top: 10px; right: 10px; }
-            #info-panel {
-                top: 66px;
-                right: 10px;
-                left: 10px;
-                width: auto;
-                max-height: 70vh;
-            }
-            .leaflet-popup-content-wrapper { width: calc(100vw - 60px) !important; }
-        }
-
-        @media (prefers-reduced-motion: reduce) {
-            *, *::before, *::after {
-                animation-duration: .01ms !important;
-                animation-iteration-count: 1 !important;
-                transition-duration: .01ms !important;
-                transition-delay: 0s !important;
-            }
+        /* Schermi stretti: pannello in alto, il resto si apre sopra la mappa */
+        @media (max-width: 700px) {
+            body { flex-direction: column; }
+            #panel { position: relative; z-index: 1; width: auto; padding: 8px 12px; overflow: visible; border-right: 0; border-bottom: 1px solid var(--rule); }
+            .title-sign { margin: 0 0 8px; padding: 7px 12px 4px; }
+            h1 { font-size: 19px; }
+            .title-sign p { display: none; }
+            #status-text { margin-top: 6px; padding-right: 130px; }
+            summary { display: block; position: absolute; right: 12px; bottom: 0; padding: 10px 0; color: var(--link); font-size: 14px; font-weight: 600; cursor: pointer; }
+            .details-body { position: absolute; top: 100%; left: 0; right: 0; max-height: 65vh; max-height: 65dvh; padding: 0 12px 16px; overflow-y: auto; background: var(--bg); border-bottom: 1px solid var(--rule); }
+            .details-body h2:first-child { margin-top: 12px; }
         }
     </style>
 </head>
 <body>
 
-    <div id="ui-overlay" class="glass">
-        <div class="brand">
-            <div class="logo" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6h12v10H2z"/><path d="M14 9h4l4 4v3h-8"/><circle cx="6" cy="17" r="2" style="fill:var(--accent)"/><circle cx="17.5" cy="17" r="2" style="fill:var(--accent)"/></svg>
-            </div>
-            <div>
-                <h1>HGV <span>Explorer</span></h1>
-                <div class="subtitle">Limiti mezzi pesanti su OpenStreetMap</div>
-            </div>
-        </div>
-        <div class="search-container">
-            <div class="search-input-wrap">
-                <input type="text" id="search-box" class="search-input" placeholder="Cerca città o CAP..." autocomplete="off" aria-label="Cerca città o CAP">
-                <button id="search-clear" class="search-clear" type="button" aria-label="Cancella ricerca" hidden>✕</button>
-            </div>
-            <button id="search-btn" class="icon-btn" title="Cerca" aria-label="Cerca">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <div id="panel">
+        <header class="title-sign">
+            <h1>HGV Explorer</h1>
+            <p data-i18n="tagline"></p>
+        </header>
+
+        <form id="search-form" role="search">
+            <input type="search" id="search-box" autocomplete="off">
+            <button data-i18n-label="search">
+                <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
             </button>
-            <button id="gps-btn" class="icon-btn gps-btn" title="La mia posizione" aria-label="La mia posizione">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+            <button type="button" id="gps-btn" data-i18n-label="myLocation">
+                <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.5"/><path d="M12 2v3.5M12 18.5V22M2 12h3.5M18.5 12H22"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></svg>
             </button>
-        </div>
-        <div id="status-bar" aria-live="polite"><span id="status-spinner" class="spinner" hidden></span><span id="status-text">Inizializzazione mappa...</span></div>
-        <div class="toggle-container">
-            <span>Sfondo mappa</span>
-            <select id="basemap-select" class="basemap-select" aria-label="Sfondo mappa">
-                <option value="street" selected>Stradale</option>
-                <option value="dark">Scuro</option>
-                <option value="light">Chiaro</option>
-                <option value="satellite">Satellite</option>
-            </select>
-        </div>
-        <div class="toggle-container">
-            <span>Mostra zone da mappare</span>
-            <label class="switch">
-                <input type="checkbox" id="missing-data-toggle">
-                <span class="slider"></span>
-            </label>
-        </div>
-        <div class="toggle-container">
-            <span>Tema scuro (UI)</span>
-            <label class="switch">
-                <input type="checkbox" id="theme-toggle" checked>
-                <span class="slider"></span>
-            </label>
-        </div>
-    </div>
+        </form>
+        <p id="status-text" aria-live="polite"></p>
 
-    <button id="info-btn" title="Legenda e guida tag" aria-label="Legenda e guida tag" aria-expanded="false" aria-controls="info-panel"><span class="i-q">?</span><span class="i-x">✕</span></button>
+        <details id="details" open>
+            <summary data-i18n="legendAndOptions"></summary>
+            <div class="details-body">
+                <h2 data-i18n="legend"></h2>
+                <ul class="legend-list">
+                    <li><span class="swatch" style="color:var(--line-allowed)"></span><span data-i18n="kinds.allowed"></span></li>
+                    <li><span class="swatch" style="color:var(--line-designated)"></span><span data-i18n="kinds.designated"></span></li>
+                    <li><span class="swatch" style="color:var(--line-local)"></span><span data-i18n="kinds.local"></span></li>
+                    <li><span class="swatch" style="color:var(--line-limits)"></span><span data-i18n="legendLimits"></span></li>
+                    <li><span class="swatch" style="color:var(--line-forbidden)"></span><span data-i18n="kinds.forbidden"></span></li>
+                </ul>
+                <label class="option"><span data-i18n="showMissing"></span> <input type="checkbox" id="missing-data-toggle"></label>
+                <ul class="legend-list">
+                    <li><span class="swatch checked"></span><span data-i18n="kinds.checked"></span></li>
+                    <li><span class="swatch missing"></span><span data-i18n="legendMissing"></span></li>
+                </ul>
 
-    <div id="info-panel" class="glass">
-        <div class="legend-title">LEGENDA COLORI</div>
-        <ul class="legend-list">
-            <li class="legend-item"><div class="color-box allowed"></div><span>Libero (hgv=yes)</span></li>
-            <li class="legend-item"><div class="color-box designated"></div><span>Consigliato (designated)</span></li>
-            <li class="legend-item"><div class="color-box local"></div><span>Destinazione / Locali</span></li>
-            <li class="legend-item"><div class="color-box limits"></div><span>Limiti Fisici (Peso/H)</span></li>
-            <li class="legend-item"><div class="color-box forbidden"></div><span>Divieto (hgv=no)</span></li>
-            <li class="legend-item"><div class="color-box missing"></div><span>Dati mancanti</span></li>
-        </ul>
+                <h2 data-i18n="settings"></h2>
+                <label class="option"><span data-i18n="language"></span>
+                    <select id="lang-select">
+                        <option value="it" lang="it">Italiano</option>
+                        <option value="en" lang="en">English</option>
+                    </select>
+                </label>
+                <label class="option"><span data-i18n="basemap"></span>
+                    <select id="basemap-select">
+                        <option value="street" data-i18n="street" selected></option>
+                        <option value="dark" data-i18n="dark"></option>
+                        <option value="light" data-i18n="light"></option>
+                        <option value="satellite" data-i18n="satellite"></option>
+                    </select>
+                </label>
+                <label class="option"><span data-i18n="darkPanel"></span> <input type="checkbox" id="theme-toggle"></label>
 
-        <div class="legend-title">GUIDA TAG HGV <span>📚</span></div>
-        <p class="legend-note">Copia questi tag nell'editor OSM per mappare le restrizioni.</p>
+                <h2 data-i18n="guideTitle"></h2>
+                <p class="note" data-i18n="guideIntro"></p>
+                <ul id="sign-guide" class="sign-guide"></ul>
 
-        <div class="legend-title sub">ACCESSI</div>
-        <table class="guide-table">
-            <tr><td class="guide-key">hgv</td><td class="guide-val">yes / no / designated</td></tr>
-            <tr><td class="guide-key">hgv:conditional</td><td class="guide-val">no @ (08:00-20:00)</td></tr>
-            <tr><td class="guide-key">hgv:national</td><td class="guide-val">yes / no</td></tr>
-            <tr><td class="guide-key">goods</td><td class="guide-val">yes / no / delivery</td></tr>
-        </table>
+                <h3 data-i18n="timesTitle"></h3>
+                <table class="tag-table">
+                    <tr><td data-i18n="someHours"></td><th>hgv:conditional= no @ (Mo-Fr 08:00-20:00)</th></tr>
+                    <tr><td data-i18n="oneWay"></td><th>hgv:forward=no hgv:backward=no</th></tr>
+                </table>
 
-        <div class="legend-title sub">DIMENSIONI</div>
-        <table class="guide-table">
-            <tr><td class="guide-key">maxheight</td><td class="guide-val">Altezza (m)</td></tr>
-            <tr><td class="guide-key">maxwidth</td><td class="guide-val">Larghezza (m)</td></tr>
-            <tr><td class="guide-key">maxlength</td><td class="guide-val">Lunghezza (m)</td></tr>
-        </table>
-
-        <div class="legend-title sub">MASSE E PESI</div>
-        <table class="guide-table">
-            <tr><td class="guide-key">maxweight</td><td class="guide-val">Massa totale (t)</td></tr>
-            <tr><td class="guide-key">maxweight:hgv</td><td class="guide-val">Solo autocarri (t)</td></tr>
-            <tr><td class="guide-key">maxaxleload</td><td class="guide-val">Peso per asse (t)</td></tr>
-            <tr><td class="guide-key">maxweightrating</td><td class="guide-val">Peso a pieno carico</td></tr>
-        </table>
-
-        <div class="legend-title sub">MERCI E RIMORCHI</div>
-        <table class="guide-table">
-            <tr><td class="guide-key">hazmat</td><td class="guide-val">yes / no / designated</td></tr>
-            <tr><td class="guide-key">hazmat:water</td><td class="guide-val">yes / no (idrico)</td></tr>
-            <tr><td class="guide-key">trailer</td><td class="guide-val">yes / no</td></tr>
-            <tr><td class="guide-key">hgv_articulated</td><td class="guide-val">yes / no</td></tr>
-        </table>
+                <h3 data-i18n="noSignTitle"></h3>
+                <table class="tag-table">
+                    <tr><td data-i18n="underpass"></td><th>maxheight=default</th></tr>
+                    <tr><td data-i18n="bridge"></td><th>maxweight:signed=no</th></tr>
+                </table>
+                <p class="note"><span data-i18n="numbers"></span> <a href="https://wiki.openstreetmap.org/wiki/IT:Road_signs_in_Italy" target="_blank" rel="noopener" data-i18n="source"></a></p>
+            </div>
+        </details>
     </div>
 
     <div id="map"></div>
 
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <script>
-        const lang = {
-            zoomIn: "Zooma per i dati (z12+)",
-            fetching: "Interrogazione OSM...",
-            mapped: "{n} elementi caricati",
-            mappedLoading: "{n} elementi (ancora in caricamento...)",
-            cacheHit: "{n} elementi caricati (cache)",
-            staleCache: "{n} elementi, versione salvata (rete non raggiungibile)",
-            serverBusy: "Server occupato, nuovo tentativo tra poco...",
-            dataBadge: "Dati Presenti",
-            noDataBadge: "Dati Mancanti",
-            editBtn: "✎ Modifica con editor iD",
-            tagHeader: "TAG ATTUALI",
-            searching: "Ricerca in corso...",
-            notFound: "Nessun risultato trovato",
-            searchError: "Ricerca non riuscita, riprova",
-            locating: "Ricerca posizione GPS...",
-            locationError: "Impossibile ottenere la posizione"
+        const LANGS = {
+            it: {
+                title: "HGV Explorer: limiti per i mezzi pesanti",
+                tagline: "Dove passano i mezzi pesanti",
+                search: "Cerca",
+                searchPlaceholder: "Città, via o CAP",
+                myLocation: "La mia posizione",
+                legendAndOptions: "Legenda e opzioni",
+                legend: "Legenda",
+                legendLimits: "Limiti di peso, misure o altro",
+                legendMissing: "Nessun dato",
+                showMissing: "Mostra anche le strade da mappare",
+                settings: "Impostazioni",
+                language: "Lingua",
+                basemap: "Sfondo",
+                street: "Stradale",
+                dark: "Scuro",
+                light: "Chiaro",
+                satellite: "Satellite",
+                darkPanel: "Pannello scuro",
+                zoomInLabel: "Ingrandisci",
+                zoomOutLabel: "Riduci",
+                guideTitle: "Dal cartello al tag",
+                guideIntro: "Clicca una strada, aprila nell'editor e scrivi il tag del cartello che vedi, con il suo valore.",
+                timesTitle: "Orari e senso di marcia",
+                someHours: "Solo in certi orari",
+                oneWay: "In un solo senso",
+                noSignTitle: "Se il cartello non c'è",
+                underpass: "Sottopasso senza limite di altezza",
+                bridge: "Ponte senza limite di peso",
+                numbers: "Nei numeri usa il punto, non la virgola. Metri e tonnellate sono sottintesi. Fonte:",
+                source: "wiki OSM, segnali italiani",
+                zoomIn: "Avvicina la mappa per vedere le strade",
+                fetching: "Carico i dati da OpenStreetMap…",
+                mapped: "Strade trovate: {n}",
+                mappedLoading: "Strade trovate: {n}, continuo…",
+                staleCache: "Strade trovate: {n} (dati salvati, sei offline?)",
+                serverBusy: "OpenStreetMap non risponde, riprovo tra 15 secondi",
+                unnamed: "Strada senza nome",
+                heightBar: "Barra limitatrice di altezza",
+                exceptions: "Ci sono orari o eccezioni: vedi i tag :conditional.",
+                badValue: "{key}: il valore va scritto con il punto e con uno spazio prima dell'unità, per esempio 3.5 oppure 3.5 t.",
+                useRating: "Se il cartello mostra un camion con il peso, il tag giusto è maxweightrating:hgv.",
+                editBtn: "Modifica su OpenStreetMap",
+                searching: "Cerco…",
+                notFound: "Nessun luogo trovato",
+                searchError: "Ricerca non riuscita, riprova",
+                locating: "Cerco la tua posizione…",
+                locationError: "Posizione non disponibile",
+                alt: "I diritti trans sono diritti umani",
+                kinds: {
+                    allowed: "Transito libero",
+                    designated: "Percorso consigliato",
+                    local: "Solo a destinazione o autorizzati",
+                    limits: "Transito con limiti",
+                    forbidden: "Divieto di transito",
+                    checked: "Nessun limite segnalato",
+                    missing: "Nessun dato sui mezzi pesanti"
+                },
+                bans: {
+                    hgv: "Divieto ai mezzi pesanti",
+                    trailer: "Divieto ai veicoli con rimorchio",
+                    hazmat: "Divieto alle merci pericolose",
+                    "hazmat:explosive": "Divieto a esplosivi e infiammabili",
+                    "hazmat:water": "Divieto a carichi che inquinano le acque",
+                    "overtaking:hgv": "Divieto di sorpasso per i mezzi pesanti"
+                },
+                guide: {
+                    "hgv=no": "Mezzi pesanti oltre 3,5 t",
+                    "hgv=delivery": "Vietato, tranne per caricare e scaricare",
+                    "hgv=destination": "Vietato, tranne se la meta è in quella zona",
+                    "hgv=local": "Vietato, tranne al traffico locale",
+                    "hgv=private": "Vietato, tranne a residenti e autorizzati",
+                    "maxweightrating:hgv=7.5": "Camion oltre questa massa a pieno carico, anche se vuoti",
+                    "maxweight=7": "Qualsiasi veicolo che in quel momento pesa di più",
+                    "maxaxleload=7": "Peso su un singolo asse",
+                    "maxheight=3.5": "Altezza",
+                    "maxwidth=2.3": "Larghezza",
+                    "maxlength=10": "Lunghezza, vale per tutti i veicoli",
+                    "trailer=no": "Veicoli con rimorchio",
+                    "hazmat=no": "Merci pericolose",
+                    "hazmat:explosive=no": "Esplosivi e infiammabili",
+                    "hazmat:water=no": "Carichi che inquinano le acque",
+                    "overtaking:hgv=no": "Sorpasso vietato ai mezzi pesanti"
+                }
+            },
+            en: {
+                title: "HGV Explorer: truck restrictions",
+                tagline: "Where trucks can go",
+                search: "Search",
+                searchPlaceholder: "Place or postcode",
+                myLocation: "My location",
+                legendAndOptions: "Legend and options",
+                legend: "Legend",
+                legendLimits: "Weight, size or other limits",
+                legendMissing: "No data",
+                showMissing: "Also show roads to be mapped",
+                settings: "Settings",
+                language: "Language",
+                basemap: "Background",
+                street: "Street",
+                dark: "Dark",
+                light: "Light",
+                satellite: "Satellite",
+                darkPanel: "Dark panel",
+                zoomInLabel: "Zoom in",
+                zoomOutLabel: "Zoom out",
+                guideTitle: "From sign to tag",
+                guideIntro: "Click a road, open it in the editor and enter the tag for the sign you see, with its value. The signs shown are the Italian ones.",
+                timesTitle: "Times and directions",
+                someHours: "Only at certain times",
+                oneWay: "In one direction only",
+                noSignTitle: "If there is no sign",
+                underpass: "Underpass with no height limit",
+                bridge: "Bridge with no weight limit",
+                numbers: "Use a decimal point, not a comma. Metres and tonnes are implied. Source:",
+                source: "OSM wiki, Italian signs (in Italian)",
+                zoomIn: "Zoom in to see the roads",
+                fetching: "Loading data from OpenStreetMap…",
+                mapped: "Roads found: {n}",
+                mappedLoading: "Roads found: {n}, still loading…",
+                staleCache: "Roads found: {n} (saved data, are you offline?)",
+                serverBusy: "OpenStreetMap is not responding, retrying in 15 seconds",
+                unnamed: "Unnamed road",
+                heightBar: "Height restriction bar",
+                exceptions: "Times or exceptions apply: see the :conditional tags.",
+                badValue: "{key}: write the value with a decimal point and a space before the unit, for example 3.5 or 3.5 t.",
+                useRating: "If the sign shows a truck with a weight on it, the right tag is maxweightrating:hgv.",
+                editBtn: "Edit on OpenStreetMap",
+                searching: "Searching…",
+                notFound: "No place found",
+                searchError: "Search failed, try again",
+                locating: "Finding your location…",
+                locationError: "Location not available",
+                alt: "Trans rights are human rights",
+                kinds: {
+                    allowed: "Trucks allowed",
+                    designated: "Recommended route",
+                    local: "Local access or permit holders only",
+                    limits: "Allowed with limits",
+                    forbidden: "No trucks",
+                    checked: "No limit signed",
+                    missing: "No truck data"
+                },
+                bans: {
+                    hgv: "No trucks",
+                    trailer: "No vehicles with trailers",
+                    hazmat: "No dangerous goods",
+                    "hazmat:explosive": "No explosives or flammable goods",
+                    "hazmat:water": "No loads that can pollute water",
+                    "overtaking:hgv": "No overtaking by trucks"
+                },
+                guide: {
+                    "hgv=no": "Trucks over 3.5 t",
+                    "hgv=delivery": "No trucks, except for loading and unloading",
+                    "hgv=destination": "No trucks, except to reach a place in that area",
+                    "hgv=local": "No trucks, except local traffic",
+                    "hgv=private": "No trucks, except residents and permit holders",
+                    "maxweightrating:hgv=7.5": "Trucks rated above this weight when fully loaded, even if empty",
+                    "maxweight=7": "Any vehicle that weighs more at that moment",
+                    "maxaxleload=7": "Weight on a single axle",
+                    "maxheight=3.5": "Height",
+                    "maxwidth=2.3": "Width",
+                    "maxlength=10": "Length, applies to all vehicles",
+                    "trailer=no": "Vehicles with trailers",
+                    "hazmat=no": "Dangerous goods",
+                    "hazmat:explosive=no": "Explosives and flammable goods",
+                    "hazmat:water=no": "Loads that can pollute water",
+                    "overtaking:hgv=no": "No overtaking by trucks"
+                }
+            }
         };
 
-        const infoBtn = document.getElementById('info-btn');
-        const infoPanel = document.getElementById('info-panel');
-        function setInfoOpen(open) {
-            infoPanel.classList.toggle('open', open);
-            infoBtn.classList.toggle('open', open);
-            infoBtn.setAttribute('aria-expanded', open);
-        }
-        infoBtn.onclick = () => setInfoOpen(!infoPanel.classList.contains('open'));
+        // Lingua scelta a mano, poi quella del browser, altrimenti inglese
+        const LANG_STORAGE_KEY = 'hgvLang';
+        let savedLang = null;
+        try { savedLang = localStorage.getItem(LANG_STORAGE_KEY); } catch (e) { /* storage non disponibile */ }
+        let langCode = [savedLang, ...navigator.languages.map(l => l.slice(0, 2).toLowerCase())].find(c => c && Object.hasOwn(LANGS, c)) || 'en';
+        let lang = LANGS[langCode];
+
+        const details = document.getElementById('details');
+        const narrowScreen = window.matchMedia('(max-width: 700px)');
+        const syncDetails = () => { details.open = !narrowScreen.matches; };
+        narrowScreen.addEventListener('change', syncDetails);
+        syncDetails();
 
         const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        const uiOverlay = document.getElementById('ui-overlay');
         const statusText = document.getElementById('status-text');
-        const statusSpinner = document.getElementById('status-spinner');
-        function setStatus(text, loading = false) {
-            if (statusText.textContent !== text) {
-                statusText.textContent = text;
-                statusText.classList.remove('flash');
-                void statusText.offsetWidth; // riavvia l'animazione
-                statusText.classList.add('flash');
-            }
-            statusSpinner.hidden = !loading;
-            uiOverlay.classList.toggle('is-loading', loading);
-        }
+        function setStatus(text) { statusText.textContent = text; }
 
         const map = L.map('map', { zoomControl: false, maxZoom: 19 }).setView([45.4642, 9.1900], 15);
         L.control.zoom({ position: 'bottomright' }).addTo(map);
@@ -845,13 +500,6 @@
 
         document.getElementById('basemap-select').onchange = (e) => setBasemap(e.target.value);
 
-        // Prevenire che Leaflet catturi gli eventi di scroll/click sugli overlay della UI
-        const overlays = [document.getElementById('ui-overlay'), document.getElementById('info-panel'), document.getElementById('info-btn')];
-        overlays.forEach(el => {
-            L.DomEvent.disableClickPropagation(el);
-            L.DomEvent.disableScrollPropagation(el);
-        });
-
         const hgvLayer = L.layerGroup().addTo(map);
         let currentAbortController = null;
         let showMissing = false;
@@ -882,7 +530,8 @@
         // Scrittura sempre in try/catch: se la quota è piena o lo storage non
         // è disponibile (modalità privata) la cache resta solo in memoria,
         // senza bloccare l'app.
-        const OSM_CACHE_STORAGE_KEY = 'hgvOverpassCache_v1';
+        const OSM_CACHE_STORAGE_KEY = 'hgvOverpassCache_v2';
+        try { localStorage.removeItem('hgvOverpassCache_v1'); } catch (e) { /* storage non disponibile */ }
         const OSM_CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24 ore
         const MAX_CACHE_ENTRIES = 25;
 
@@ -981,77 +630,65 @@
 
         let searchAbortController = null;
         const searchBox = document.getElementById('search-box');
-        const searchClear = document.getElementById('search-clear');
 
         async function performSearch() {
             const query = searchBox.value.trim();
             if (!query) return;
+            if (/^(trans rights|diritti trans)$/i.test(query)) {
+                document.querySelector('.title-sign').classList.toggle('alt');
+                setStatus(lang.alt);
+                return;
+            }
             if (searchAbortController) searchAbortController.abort();
             searchAbortController = new AbortController();
-            setStatus(lang.searching, true);
+            setStatus(lang.searching);
             try {
                 const response = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&limit=1`, { signal: searchAbortController.signal });
                 const data = await response.json();
                 if (data?.[0]) {
                     map.flyTo([data[0].lat, data[0].lon], 16, { duration: 1.4, animate: !reduceMotion });
                 } else {
-                    setStatus(lang.notFound, false);
+                    setStatus(lang.notFound);
                 }
             } catch (e) {
                 if (e.name !== 'AbortError') {
                     console.error(e);
-                    setStatus(lang.searchError, false);
+                    setStatus(lang.searchError);
                 }
             }
         }
 
-        document.getElementById('search-btn').onclick = (e) => {
-            e.stopPropagation();
+        document.getElementById('search-form').onsubmit = (e) => {
+            e.preventDefault();
             performSearch();
-        };
-
-        searchBox.onkeydown = (e) => {
-            e.stopPropagation(); // Evita che i tasti vengano catturati dalla mappa
-            if (e.key === 'Enter') performSearch();
-        };
-
-        searchBox.addEventListener('input', () => {
-            searchClear.hidden = searchBox.value.length === 0;
-        });
-
-        searchClear.onclick = (e) => {
-            e.stopPropagation();
-            searchBox.value = '';
-            searchClear.hidden = true;
-            searchBox.focus();
         };
 
         const gpsBtn = document.getElementById('gps-btn');
         let locMarker = null;
         gpsBtn.onclick = () => {
-            setStatus(lang.locating, true);
-            gpsBtn.classList.add('is-busy');
+            setStatus(lang.locating);
+            gpsBtn.disabled = true;
             map.locate({ setView: false });
         };
 
         map.on('locationfound', (e) => {
-            gpsBtn.classList.remove('is-busy');
+            gpsBtn.disabled = false;
             map.flyTo(e.latlng, Math.max(map.getZoom(), 16), { duration: 1.4, animate: !reduceMotion });
             if (locMarker) locMarker.setLatLng(e.latlng);
             else locMarker = L.marker(e.latlng, {
-                icon: L.divIcon({ className: 'loc-marker', html: '<span></span>', iconSize: [18, 18] }),
+                icon: L.divIcon({ className: 'loc-marker', html: '', iconSize: [18, 18] }),
                 interactive: false,
                 keyboard: false
             }).addTo(map);
         });
 
         map.on('locationerror', () => {
-            gpsBtn.classList.remove('is-busy');
-            setStatus(lang.locationError, false);
+            gpsBtn.disabled = false;
+            setStatus(lang.locationError);
         });
 
         document.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape' && infoPanel.classList.contains('open')) setInfoOpen(false);
+            if (e.key === 'Escape' && narrowScreen.matches) details.open = false;
         });
 
         document.getElementById('missing-data-toggle').onchange = (e) => {
@@ -1059,10 +696,11 @@
             triggerFetch();
         };
 
-        document.getElementById('theme-toggle').onchange = (e) => {
-            const isDark = e.target.checked;
-            document.body.classList.toggle('light-theme', !isDark);
-        };
+        const themeToggle = document.getElementById('theme-toggle');
+        const applyTheme = () => document.body.classList.toggle('dark-theme', themeToggle.checked);
+        themeToggle.checked = window.matchMedia('(prefers-color-scheme: dark)').matches;
+        themeToggle.onchange = applyTheme;
+        applyTheme();
 
         function triggerFetch() {
             if (debounceTimer) clearTimeout(debounceTimer);
@@ -1088,144 +726,266 @@
             cancelRetry();
             const zoom = map.getZoom();
             if (zoom < 12) {
-                setStatus(lang.zoomIn, false);
+                setStatus(lang.zoomIn);
                 hgvLayer.clearLayers();
-                drawnIds.clear();
                 return;
             }
 
             const bounds = map.getBounds();
             const area = (bounds.getNorth() - bounds.getSouth()) * (bounds.getEast() - bounds.getWest());
             if (area > 0.15) {
-                setStatus(lang.zoomIn, false);
+                setStatus(lang.zoomIn);
                 return;
             }
 
+            if (currentAbortController) currentAbortController.abort();
             const cacheKey = getCacheKey(bounds, showMissing);
             const cachedEntry = overpassCache.get(cacheKey);
             if (isFresh(cachedEntry)) {
-                renderData(cachedEntry.data);
-                setStatus(lang.cacheHit.replace('{n}', cachedEntry.data.elements.length), false);
+                setStatus(lang.mapped.replace('{n}', renderData(cachedEntry.data)));
                 return;
             }
             // Cache scaduta ma presente: meglio mostrare subito un dato
             // vecchio che una mappa vuota, mentre parte comunque il refresh.
             if (cachedEntry) renderData(cachedEntry.data);
 
-            if (currentAbortController) currentAbortController.abort();
             currentAbortController = new AbortController();
 
             const bbox = `${bounds.getSouth()},${bounds.getWest()},${bounds.getNorth()},${bounds.getEast()}`;
 
+            // Solo strade percorribili: maxheight sta anche su parcheggi ed edifici
+            const roads = 'way["highway"]["highway"!~"^(footway|cycleway|path|steps|bridleway|corridor|proposed|construction)$"]';
             let query = `[out:json][timeout:25];(`;
-            query += `way["hgv"](${bbox});way["maxheight"](${bbox});way["maxweight"](${bbox});way["maxwidth"](${bbox});way["hazmat"](${bbox});way["maxlength"](${bbox});way["maxaxleload"](${bbox});way["goods"](${bbox});way["maxweight:hgv"](${bbox});way["hgv:national"](${bbox});`;
+            query += `${roads}[~"^(hgv|hgv_articulated|hazmat|trailer|max(height|width|length|weight|weightrating|axleload|bogieweight|unladenweight)|(maxspeed|overtaking):hgv)(:.*)?$"~"."](${bbox});`;
+            query += `node["barrier"="height_restrictor"](${bbox});`;
             if (showMissing) {
-                query += `way["highway"~"^(primary|secondary|tertiary|unclassified|residential)$"]["hgv"!~"."]["maxheight"!~"."]["maxweight"!~"."](${bbox});`;
+                query += `way["highway"~"^(trunk|primary|secondary|tertiary|unclassified|residential)$"](${bbox});`;
             }
             query += `);out body geom;`;
 
             try {
-                setStatus(lang.fetching, true);
+                setStatus(lang.fetching);
                 const data = await fetchOverpassBest(query, currentAbortController.signal, (partial) => {
-                    renderData(partial);
-                    setStatus(lang.mappedLoading.replace('{n}', partial.elements.length), true);
+                    setStatus(lang.mappedLoading.replace('{n}', renderData(partial)));
                 });
                 cacheData(cacheKey, data);
-                renderData(data);
-                setStatus(lang.mapped.replace('{n}', data.elements.length), false);
+                setStatus(lang.mapped.replace('{n}', renderData(data)));
             } catch (e) {
                 if (e.name === 'AbortError') return;
                 if (cachedEntry) {
-                    renderData(cachedEntry.data);
-                    setStatus(lang.staleCache.replace('{n}', cachedEntry.data.elements.length), false);
+                    setStatus(lang.staleCache.replace('{n}', renderData(cachedEntry.data)));
                 } else {
-                    setStatus(lang.serverBusy, false);
+                    setStatus(lang.serverBusy);
                 }
                 scheduleRetry();
             }
         }
 
-        // Id delle strade già disegnate: solo quelle nuove fanno l'animazione
-        // d'ingresso, così i ri-render (aggiornamenti dei mirror, cache) non
-        // fanno "lampeggiare" tutta la mappa.
-        let drawnIds = new Set();
+        const escapeHtml = (s) => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 
+        // Regole dalla wiki OSM: Key:access, Key:hgv, Key:maxweightrating,
+        // Key:maxheight e IT:Road_signs_in_Italy.
+        // goods è fuori apposta: indica i mezzi fino a 3,5 t, non gli hgv.
+        const HGV_KEY = /^(hgv|hgv_articulated|hazmat|trailer|max(height|width|length|weight|weightrating|axleload|bogieweight|unladenweight)|(maxspeed|overtaking):hgv)(:(?!source|type|national_network).*)?$/;
+        // "default", "none" e simili: qualcuno ha controllato e non c'è un cartello
+        const NO_LIMIT = ['yes', 'designated', 'permissive', 'default', 'none', 'no_sign', 'unsigned', 'no_indications'];
+        // Chi può passare comunque: le righe del pannello bianco sotto il cartello
+        const EXCEPTION_PANELS = {
+            delivery: ['eccetto', 'carico e', 'scarico'],
+            destination: ['eccetto', 'diretti', 'in zona'],
+            local: ['eccetto', 'traffico', 'locale'],
+            private: ['eccetto', 'autorizzati'],
+            residents: ['eccetto', 'residenti'],
+            customers: ['eccetto', 'clienti'],
+            permit: ['eccetto con', 'permesso'],
+            agricultural: ['eccetto', 'mezzi', 'agricoli'],
+            forestry: ['eccetto', 'mezzi', 'forestali']
+        };
+        const accessPanels = (access) => access.split(';').map(v => v.trim()).filter(v => Object.hasOwn(EXCEPTION_PANELS, v));
+
+        const isLimit = (key, value) => !key.endsWith(':signed') && !NO_LIMIT.includes(value);
+
+        function classify(t, tagsFound) {
+            if (!tagsFound.length) return 'missing';
+            // Senza hgv vale il tag più generico, nell'ordine di Key:access
+            const access = t.hgv ?? t.motor_vehicle ?? t.vehicle ?? t.access ?? '';
+            if (access === 'no') return 'forbidden';
+            if (accessPanels(access).length) return 'local';
+            // Un hgv è per definizione oltre 3,5 t a pieno carico
+            if (['maxweightrating:hgv', 'maxweightrating'].some(k => parseFloat(t[k]) <= 3.5)) return 'forbidden';
+            if (tagsFound.some(k => isLimit(k, t[k]))) return 'limits';
+            if (t.hgv === 'designated') return 'designated';
+            if (t.hgv === 'yes' || t.hgv === 'permissive') return 'allowed';
+            return 'checked';
+        }
+
+        // Errori di mappatura descritti sulla wiki, da segnalare nel popup
+        function tagAdvice(t, tagsFound) {
+            const advice = [];
+            const badValue = tagsFound.find(k => /^max(?!speed)[a-z]+(:hgv)?(:forward|:backward)?$/.test(k)
+                && /^\d/.test(t[k]) && !/^\d+(\.\d+)?( (m|t|kg|st|lbs|cwt))?$|^\d+'\d+"$/.test(t[k]));
+            if (badValue) advice.push(lang.badValue.replace('{key}', badValue));
+            if (tagsFound.some(k => k.startsWith('maxweight:hgv') || (/^(hgv|maxweight):conditional$/.test(k) && /weight *[<>]/.test(t[k])))) {
+                advice.push(lang.useRating);
+            }
+            return advice;
+        }
+
+        // Cartelli ridisegnati sulle proporzioni dei segnali italiani (fig. II.52 e
+        // II.6-II.69), per i valori semplici ("3.5", "3.5 t"). Tutto il resto si
+        // legge comunque nella tabella dei tag.
+        const wheel = (x, y) => `<circle cx="${x}" cy="${y}" r="3.7" fill="#fff"/><circle cx="${x}" cy="${y}" r="3"/><circle cx="${x}" cy="${y}" r="1.3" fill="#fff"/>`;
+        const place = (x, y, scale, inner) => `<g transform="translate(${x} ${y}) scale(${scale})">${inner}</g>`;
+        const TRUCK = `<path d="M22.5 22.7h26.3v12.7H22.5zM15.2 26.6h6.6v9.5h27v1.5L45.3 39H13.2v-7.2z"/><path d="M15.9 28h4.7v3.6h-6z" fill="#fff"/>${wheel(18.1, 38.8)}${wheel(41, 38.8)}`;
+        const AXLE = '<path d="M16.1 38.6h3.8v9.5h-3.8zM20.8 38.6h3.8v9.5h-3.8zM39.4 38.6h3.8v9.5h-3.8zM44.1 38.6h3.8v9.5h-3.8zM24 42.7h16v1.3H24z"/><circle cx="32" cy="43.3" r="2"/>';
+        const CAR = '<path d="M24.5 32.6q7.5-1 15 0l2.4 6q1.6 1 1.6 3v3h-23v-3q0-2 1.6-3zM21.5 44h3.5v3.7h-3.5zM39 44h3.5v3.7H39z"/><path d="M25.7 34q6.3-.8 12.6 0l1.6 4H24.1z" fill="#fff"/><circle cx="23.3" cy="41" r="1.4" fill="#fff"/><circle cx="40.7" cy="41" r="1.4" fill="#fff"/><path d="M20.5 43.3h23" stroke="#fff" stroke-width=".7"/>';
+
+        // Numero come sui cartelli: intero grande, decimali piccoli in basso, unità in alto
+        function signNumber(value, unit, centerY, size, maxWidth) {
+            const [int, dec] = value.split(/[.,]/);
+            const small = 0.5;
+            const intWidth = int.length * 0.6;
+            const sideWidth = small * Math.max(dec ? 0.3 + dec.length * 0.6 : 0, unit === 'm' ? 0.9 : 0.4);
+            const s = Math.min(size, maxWidth / (intWidth + sideWidth));
+            const x = 32 + s * (intWidth - sideWidth) / 2;
+            const y = centerY + s * 0.35;
+            return `<text x="${x}" y="${y}" font-size="${s}" text-anchor="end">${int}</text>`
+                + (dec ? `<text x="${x}" y="${y}" font-size="${s * small}">,${dec}</text>` : '')
+                + `<text x="${x + s * 0.04}" y="${y - s * 0.4}" font-size="${s * small}">${unit}</text>`;
+        }
+
+        const LIMIT_SIGNS = {
+            'maxweightrating:hgv': ['t', v => place(-2.7, -2.7, 1.12, TRUCK) + `<text x="37.2" y="33.5" font-size="${v.length > 3 ? 8.5 : 11}" fill="#fff" text-anchor="middle">${v.replace('.', ',')}t</text>`],
+            maxweightrating: ['t', v => signNumber(v, 't', 32, 34, 37)],
+            maxweight: ['t', v => signNumber(v, 't', 32, 34, 37)],
+            'maxweight:hgv': ['t', v => signNumber(v, 't', 23.5, 20, 28) + place(12.8, 23, 0.62, TRUCK)],
+            maxaxleload: ['t', v => signNumber(v, 't', 22.5, 19, 27) + AXLE + '<path d="M31.2 32h1.6v3h2.2l-3 4.6-3-4.6h2.2z"/>'],
+            maxheight: ['m', v => (v && signNumber(v, 'm', 32, 31, 37)) + '<path d="M26 11.2q6-2 12 0l-6 6zM26 52.8q6 2 12 0l-6-6z"/>'],
+            maxwidth: ['m', v => signNumber(v, 'm', 32, 28, 28) + '<path d="M11.2 26q-2 6 0 12l6-6zM52.8 26q2 6 0 12l-6-6z"/>'],
+            maxlength: ['m', v => place(1, -4, 1, TRUCK) + `<text x="32" y="48.5" font-size="${v.length > 2 ? 7 : 9}" text-anchor="middle">${v.replace('.', ',')}m</text><path d="M14.5 45.5l5-2.8v2h3v1.6h-3v2zM49.5 45.5l-5-2.8v2h-3v1.6h3v2z"/>`]
+        };
+        const BAN_SIGNS = {
+            hgv: place(0.6, 0.6, 1, TRUCK),
+            trailer: `<path d="M11.7 22.6h13.5v11.2H32V22.6h20.3q2.2 6 1.6 12.7H10.1q-.6-6.7 1.6-12.7zM10.4 36h14.8v3.2H11.5zM32 36h21.6l-1.1 3.2H32z"/>${wheel(17.6, 38.8)}${wheel(40, 38.8)}`,
+            hazmat: '<path d="M20.7 18.4q11.3-.7 22.6 0v19.2H20.7zM20.7 38.4h22.6v2.5H20.7z"/><path d="M23.3 21.2h17.4v13.8H23.3z" fill="#ff6600"/>' + place(10.67, 15.5, 0.667, AXLE),
+            'hazmat:explosive': '<path d="M28 31.3L21.4 22l5 2.5L22.7 16l5.2 5-.7-6 4 5 1.9-6 1.4 7 7.2-4.5-4 6.5 7.5-2.5L38 27l-1 4.3z" fill="#ff6a13"/><path d="M29.8 31.3L28.3 26l2.7 2 1.8-5.5 1.6 4.5 3-1.5-1.4 3.3-1.2 2.5z" fill="#f6e500"/>' + CAR,
+            'hazmat:water': '<rect x="21.2" y="13.8" width="21.6" height="14.2" rx="7.1"/><rect x="22.8" y="15.4" width="18.4" height="11" rx="5.5" fill="#fff"/><rect x="23.9" y="16.5" width="16.2" height="8.8" rx="4.4" fill="#ff6600"/><path d="M20.7 29h22.6v2H20.7zM20.7 31.8h22.6v2.4H20.7z"/>' + place(10.67, 9, 0.667, AXLE) + '<path d="M21 43.2q2.75-2.2 5.5 0t5.5 0 5.5 0 5.5 0M21 46.6q2.75-2.2 5.5 0t5.5 0 5.5 0 5.5 0" fill="none" stroke="#00458f" stroke-width="1.5"/>',
+            'overtaking:hgv': `<g fill="#d40000"><path d="M13.5 20.7q9-.6 18.1 0v15.6H13.5zM13.5 37h18.1v2H13.5z"/>${place(5.54, 18.9, 0.53, AXLE)}</g>${place(20, 10.9, 0.7, CAR)}`
+        };
+
+        // Simboli dei pannelli di eccezione (modello II.4-b), in un riquadro 40x30
+        const PANEL_ICONS = {
+            delivery: '<circle cx="11" cy="3.2" r="2.7"/><path d="M11 9.3L9.8 17.5" fill="none" stroke-width="4.8"/><path d="M9.4 18L5 28.3M10 17.5l4 5.3-2 5.5" fill="none" stroke-width="3"/><path d="M12 9l5.8 6.8" fill="none" stroke-width="2.3"/><path d="M17.5 13.5L29 27.3l3-2.5" fill="none" stroke-width="1.5"/><path d="M21.3 15.2l7-5.8 7.7 9.2-7 5.8z" stroke="none"/><circle cx="23.5" cy="26.3" r="2.3" fill="#fff" stroke-width="1.3"/>',
+            agricultural: '<path d="M4 10.5h15.5l2.3 7.7H6.5zM13 19.6h10l-1 2.6h-8z" stroke="none"/><circle cx="27" cy="2.7" r="2.3"/><path d="M27.5 7.5l.8 4.3-5 1.5-1.3 4.7" fill="none" stroke-width="3"/><path d="M26.5 8l-6 2.7" fill="none" stroke-width="1.6"/><circle cx="30" cy="20.5" r="9" fill="#fff"/><circle cx="30" cy="20.5" r="8"/><circle cx="30" cy="20.5" r="2.8" fill="#fff"/><circle cx="9" cy="23.8" r="5.5" fill="#fff"/><circle cx="9" cy="23.8" r="4.7"/><circle cx="9" cy="23.8" r="1.8" fill="#fff"/>',
+            forestry: '<path d="M12 1l5.5 8.5H15l4.5 7H16l5.5 8.5h-8V29h-3v-4h-8L8 16.5H4.5l4.5-7H6.5zM28 5l5 7.5h-2.3l4.2 6.3h-3l4.8 7.2h-7.2V30h-3v-4h-4.3l-4.1-6.2h3.7l-2.2-3.8 4.4-3.5h-2z" fill="#2f8f49"/>'
+        };
+
+        function sign(label, inner, exceptions = []) {
+            let height = 64;
+            const plates = exceptions.map(key => {
+                const icon = PANEL_ICONS[key];
+                const lines = icon ? ['eccetto'] : EXCEPTION_PANELS[key];
+                const top = height + 2;
+                height = top + lines.length * 11 + (icon ? 37 : 5);
+                return `<rect x="1" y="${top}" width="62" height="${height - top - 1}" rx="3" fill="#fff" stroke="#1d1f21" stroke-width="1.5"/>`
+                    + lines.map((line, i) => `<text x="32" y="${top + 11 + i * 11}" font-size="10.5" text-anchor="middle">${line}</text>`).join('')
+                    + (icon ? `<g transform="translate(12 ${top + 14})" stroke="#000" stroke-width="0" stroke-linecap="round" stroke-linejoin="round">${icon}</g>` : '');
+            }).join('');
+            return `<svg class="sign" viewBox="0 0 64 ${height}" role="img" aria-label="${label}"><circle cx="32" cy="32" r="32" fill="#1d1f21" opacity=".35"/><circle cx="32" cy="32" r="31.6" fill="#fff"/><circle cx="32" cy="32" r="30.5" fill="#d40000"/><circle cx="32" cy="32" r="23" fill="#fff"/>${inner}${plates}</svg>`;
+        }
+
+        function signsFor(t) {
+            let html = '';
+            const panels = accessPanels(t.hgv || '');
+            if (panels.length) html += sign(`${lang.bans.hgv}, ${panels.map(key => EXCEPTION_PANELS[key].join(' ')).join(', ')}`, BAN_SIGNS.hgv, panels);
+            for (const [key, drawing] of Object.entries(BAN_SIGNS)) {
+                if (t[key] === 'no') html += sign(lang.bans[key], drawing);
+            }
+            for (const [key, [unit, draw]] of Object.entries(LIMIT_SIGNS)) {
+                const m = /^(\d+(?:[.,]\d+)?) ?([mt]?)$/.exec(t[key] || '');
+                if (!m || (m[2] && m[2] !== unit)) continue;
+                html += sign(`${key} ${m[1].replace('.', ',')} ${unit}`, draw(m[1]));
+            }
+            return html && `<div class="signs">${html}</div>`;
+        }
+
+        function popupContent(el, kind, tagsFound) {
+            const exceptions = tagsFound.some(k => k.endsWith(':conditional'));
+            const t = el.tags;
+            const rows = tagsFound.map(k => `<tr><th>${escapeHtml(k).replaceAll(":", ":<wbr>")}</th><td>${escapeHtml(t[k])}</td></tr>`).join('');
+            return `<h2>${escapeHtml(t.name || t.ref || (el.type === 'node' ? lang.heightBar : lang.unnamed))}</h2>
+                <p class="popup-kind"><span class="swatch ${kind}" style="color:var(--line-${kind})"></span>${lang.kinds[kind]}</p>
+                ${exceptions ? `<p class="note">${lang.exceptions}</p>` : ''}
+                ${signsFor(t)}
+                ${rows && `<div class="popup-tags"><table class="tag-table">${rows}</table></div>`}
+                ${tagAdvice(t, tagsFound).map(a => `<p class="note advice">${a}</p>`).join('')}
+                <a class="edit-link" href="https://www.openstreetmap.org/edit?${el.type}=${el.id}" target="_blank" rel="noopener">${lang.editBtn}</a>`;
+        }
+
+        // Restituisce quanti elementi ha disegnato
         function renderData(data) {
-            const nextIds = new Set();
-            const styles = getComputedStyle(document.body);
-            const linePalette = {
-                missing: styles.getPropertyValue('--line-missing').trim(),
-                forbidden: styles.getPropertyValue('--line-forbidden').trim(),
-                allowed: styles.getPropertyValue('--line-allowed').trim(),
-                designated: styles.getPropertyValue('--line-designated').trim(),
-                local: styles.getPropertyValue('--line-local').trim(),
-                limits: styles.getPropertyValue('--line-limits').trim()
-            };
-
             hgvLayer.clearLayers();
+            let drawn = 0;
             data.elements.forEach(el => {
-                if (!el.tags || el.type !== 'way' || !el.geometry) return;
                 const t = el.tags;
-                const hgvKeys = [
-                    'hgv', 'hgv:conditional', 'hgv:national', 'goods', 'maxheight', 'maxweight', 
-                    'maxweight:hgv', 'maxweightrating', 'maxwidth', 'maxlength', 'maxaxleload', 
-                    'maxweight:articulated', 'hazmat', 'hazmat:conditional', 'trailer', 'trailer:maxweight'
-                ];
-                const tagsFound = hgvKeys.filter(k => t[k]);
-                const hasData = tagsFound.length > 0;
+                if (!t || !(el.geometry || el.type === 'node')) return;
+                const tagsFound = Object.keys(t).filter(k => HGV_KEY.test(k)).sort();
+                const kind = classify(t, tagsFound);
+                const minor = kind === 'missing' || kind === 'checked';
+                if (minor && !showMissing) return;
+                drawn++;
 
-                let color = linePalette.missing;
-                let weight = hasData ? 5 : 2;
-                let dashArray = hasData ? null : "5, 5";
-
-                if (t.hgv === 'no' || t.goods === 'no') color = linePalette.forbidden;
-                else if (t.hgv === 'yes' || t.goods === 'yes') color = linePalette.allowed;
-                else if (t.hgv === 'designated' || t.goods === 'designated') color = linePalette.designated;
-                else if (['destination', 'delivery', 'local'].some(v => t.hgv?.includes(v))) color = linePalette.local;
-                else if (t.maxheight || t.maxweight || t.maxwidth || t.maxaxleload || t['maxweight:hgv']) color = linePalette.limits;
-
+                const weight = minor ? 2 : 5;
+                const style = { color: `var(--line-${kind})`, weight, dashArray: kind === 'missing' ? '5, 5' : null, opacity: 0.85, interactive: false };
+                const openPopup = (e) => {
+                    L.popup({ minWidth: 230, maxWidth: 270 }).setLatLng(e.latlng).setContent(popupContent(el, kind, tagsFound)).openOn(map);
+                };
+                if (el.type === 'node') {
+                    const html = signsFor({ maxheight: t.maxheight }) || sign(lang.heightBar, LIMIT_SIGNS.maxheight[1](''));
+                    L.marker([el.lat, el.lon], { icon: L.divIcon({ className: 'sign-marker', html, iconSize: [28, 28] }), title: lang.heightBar })
+                        .on('click', openPopup).addTo(hgvLayer);
+                    return;
+                }
                 const latlngs = el.geometry.map(p => [p.lat, p.lon]);
                 const ghost = L.polyline(latlngs, { color: 'transparent', weight: 15 }).addTo(hgvLayer);
-                const isNew = !drawnIds.has(el.id);
-                nextIds.add(el.id);
-                // I tratteggiati (dati mancanti) solo in dissolvenza: il "disegno"
-                // via pathLength scalerebbe anche il loro dashArray.
-                const enterClass = isNew ? (dashArray ? ' hgv-fade' : ' hgv-draw') : '';
-                const visible = L.polyline(latlngs, { color, weight, dashArray, opacity: 0.85, lineCap: 'round', className: 'hgv-line' + enterClass }).addTo(hgvLayer);
-                const path = visible.getElement();
-                if (isNew && !dashArray) {
-                    path.setAttribute('pathLength', '1');
-                    path.style.animationDelay = `${Math.round(Math.random() * 300)}ms`;
-                }
+                const visible = L.polyline(latlngs, style).addTo(hgvLayer);
 
-                ghost.on('click', (e) => {
-                    const editUrl = `https://www.openstreetmap.org/edit?way=${el.id}`;
-                    let content = `<div class="data-badge ${hasData ? 'has-data' : 'missing'}">${hasData ? lang.dataBadge : lang.noDataBadge}</div>`;
-                    
-                    if (hasData) {
-                        content += `<div class="table-container"><table class="data-table">
-                            <tr class="table-header"><td colspan="2">${lang.tagHeader}</td></tr>`;
-                        tagsFound.forEach(k => {
-                            content += `<tr class="table-row"><td class="table-key">${k}</td><td class="table-val">${t[k]}</td></tr>`;
-                        });
-                        content += `</table></div>`;
-                    }
-                    
-                    content += `<a href="${editUrl}" target="_blank" class="btn-edit">${lang.editBtn}</a>`;
-                    L.popup({ maxWidth: 300 }).setLatLng(e.latlng).setContent(content).openOn(map);
-                });
-
-                ghost.on('mouseover', () => {
-                    visible.setStyle({ weight: weight + 2, opacity: 1 });
-                    path.classList.add('is-hover');
-                });
-                ghost.on('mouseout', () => {
-                    visible.setStyle({ weight: weight, opacity: 0.85 });
-                    path.classList.remove('is-hover');
-                });
+                ghost.on('click', openPopup);
+                ghost.on('mouseover', () => visible.setStyle({ weight: weight + 3, opacity: 1 }));
+                ghost.on('mouseout', () => visible.setStyle({ weight, opacity: 0.85 }));
             });
-            drawnIds = nextIds;
+            return drawn;
         }
+
+        function applyLang() {
+            document.documentElement.lang = langCode;
+            document.title = lang.title;
+            const text = (key) => key.split('.').reduce((obj, k) => obj[k], lang);
+            document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = text(el.dataset.i18n); });
+            const label = (el, value) => { el.title = value; el.setAttribute('aria-label', value); };
+            document.querySelectorAll('[data-i18n-label]').forEach(el => label(el, text(el.dataset.i18nLabel)));
+            label(document.querySelector('.leaflet-control-zoom-in'), lang.zoomInLabel);
+            label(document.querySelector('.leaflet-control-zoom-out'), lang.zoomOutLabel);
+            searchBox.placeholder = lang.searchPlaceholder;
+            searchBox.setAttribute('aria-label', lang.searchPlaceholder);
+            // Guida: cartello a sinistra, tag da scrivere a destra
+            document.getElementById('sign-guide').innerHTML = Object.entries(lang.guide).map(([tag, text]) => {
+                const [key, value] = tag.split('=');
+                return `<li>${signsFor({ [key]: value })}<div><b>${tag}</b><br>${text}</div></li>`;
+            }).join('');
+        }
+
+        const langSelect = document.getElementById('lang-select');
+        langSelect.value = langCode;
+        langSelect.onchange = () => {
+            langCode = langSelect.value;
+            lang = LANGS[langCode];
+            try { localStorage.setItem(LANG_STORAGE_KEY, langCode); } catch (e) { /* storage non disponibile */ }
+            applyLang();
+            map.closePopup();
+            triggerFetch(); // riscrive lo stato e i nomi sulla mappa
+        };
+        applyLang();
 
         map.on('moveend', triggerFetch);
         triggerFetch();

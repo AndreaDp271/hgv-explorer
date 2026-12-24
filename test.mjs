@@ -1,0 +1,47 @@
+// Controlla le regole di classificazione: node test.mjs
+import assert from 'node:assert';
+import fs from 'node:fs';
+
+const html = fs.readFileSync(new URL('index.html', import.meta.url), 'utf8');
+const rules = html.slice(html.indexOf('const HGV_KEY'), html.indexOf('function popupContent'));
+const LANGS = new Function(html.slice(html.indexOf('const LANGS'), html.indexOf('// Lingua scelta')) + 'return LANGS;')();
+const { HGV_KEY, classify, tagAdvice, signsFor } = new Function('lang', rules + 'return { HGV_KEY, classify, tagAdvice, signsFor };')(LANGS.it);
+const found = t => Object.keys(t).filter(k => HGV_KEY.test(k));
+
+for (const [tags, kind] of [
+    [{}, 'missing'],
+    [{ goods: 'no' }, 'missing'],
+    [{ 'hgv:source': 'sign' }, 'missing'],
+    [{ hgv: 'no' }, 'forbidden'],
+    [{ 'maxweightrating:hgv': '3.5t' }, 'forbidden'],
+    [{ 'maxweightrating:hgv': '3.5', hgv: 'destination' }, 'local'],
+    [{ 'maxweightrating:hgv': '7.5' }, 'limits'],
+    [{ maxweight: '3.5' }, 'limits'],
+    [{ hgv: 'local;delivery' }, 'local'],
+    [{ maxheight: '3', access: 'private' }, 'local'],
+    [{ maxheight: '3', motor_vehicle: 'no' }, 'forbidden'],
+    [{ maxheight: '3', motor_vehicle: 'no', hgv: 'yes' }, 'limits'],
+    [{ hgv: 'yes', maxheight: 'default' }, 'allowed'],
+    [{ hgv: 'designated' }, 'designated'],
+    [{ 'hgv:backward': 'no' }, 'limits'],
+    [{ 'hazmat:water': 'no' }, 'limits'],
+    [{ maxheight: 'default' }, 'checked'],
+    [{ maxheight: 'below_default' }, 'limits'],
+    [{ 'maxweight:signed': 'no' }, 'checked'],
+]) assert.equal(classify(tags, found(tags)), kind, JSON.stringify(tags));
+
+const advice = t => tagAdvice(t, found(t)).length;
+for (const t of [{ maxweight: '3,5' }, { maxweight: '3.5t' }, { 'maxweight:hgv': '5' }, { 'hgv:conditional': 'no @ (weight>7.5)' }]) assert.equal(advice(t), 1, JSON.stringify(t));
+for (const t of [{ maxweight: '3.5' }, { maxweight: '5 t' }, { maxheight: `6'7"` }, { maxheight: 'default' }, { 'maxweightrating:hgv': '7.5' }]) assert.equal(advice(t), 0, JSON.stringify(t));
+
+assert.match(signsFor({ maxheight: '3.8 m' }), />3<.*>,8<.*>m</);
+assert.equal(signsFor({ maxheight: '<b>' }), '');
+assert.match(signsFor({ hgv: 'local;delivery' }), /traffico.*scarico/);
+assert.equal(signsFor({ hgv: 'yes' }), '');
+
+// Ogni lingua ha gli stessi testi, e la pagina non chiede chiavi che non esistono
+const keys = (o, p = '') => Object.entries(o).flatMap(([k, v]) => typeof v === 'object' ? keys(v, `${p}${k}.`) : v ? [p + k] : []);
+for (const l of Object.values(LANGS)) assert.deepEqual(keys(l), keys(LANGS.it));
+for (const [, key] of html.matchAll(/data-i18n(?:-label)?="([^"]+)"/g)) assert.ok(keys(LANGS.it).includes(key), key);
+for (const [, key] of html.matchAll(/\blang\.(\w+)/g)) assert.ok(key in LANGS.it, key);
+console.log('ok');
