@@ -324,6 +324,18 @@
                     "hazmat:water": "Divieto a carichi che inquinano le acque",
                     "overtaking:hgv": "Divieto di sorpasso per i mezzi pesanti"
                 },
+                except: "eccetto",
+                panels: {
+                    delivery: ["eccetto", "carico e", "scarico"],
+                    destination: ["eccetto", "diretti", "in zona"],
+                    local: ["eccetto", "traffico", "locale"],
+                    private: ["eccetto", "autorizzati"],
+                    residents: ["eccetto", "residenti"],
+                    customers: ["eccetto", "clienti"],
+                    permit: ["eccetto con", "permesso"],
+                    agricultural: ["eccetto", "mezzi", "agricoli"],
+                    forestry: ["eccetto", "mezzi", "forestali"]
+                },
                 guide: {
                     "hgv=no": "Mezzi pesanti oltre 3,5 t",
                     "hgv=delivery": "Vietato, tranne per caricare e scaricare",
@@ -365,7 +377,7 @@
                 zoomInLabel: "Zoom in",
                 zoomOutLabel: "Zoom out",
                 guideTitle: "From sign to tag",
-                guideIntro: "Click a road, open it in the editor and enter the tag for the sign you see, with its value. The signs shown are the Italian ones.",
+                guideIntro: "Click a road, open it in the editor and enter the tag for the sign you see, with its value. The signs shown are the Italian ones, with the plates translated.",
                 timesTitle: "Times and directions",
                 someHours: "Only at certain times",
                 oneWay: "In one direction only",
@@ -408,6 +420,18 @@
                     "hazmat:explosive": "No explosives or flammable goods",
                     "hazmat:water": "No loads that can pollute water",
                     "overtaking:hgv": "No overtaking by trucks"
+                },
+                except: "except",
+                panels: {
+                    delivery: ["except", "loading and", "unloading"],
+                    destination: ["except", "to reach", "this area"],
+                    local: ["except", "local", "traffic"],
+                    private: ["except", "authorised"],
+                    residents: ["except", "residents"],
+                    customers: ["except", "customers"],
+                    permit: ["except with", "permit"],
+                    agricultural: ["except", "farm", "vehicles"],
+                    forestry: ["except", "forestry", "vehicles"]
                 },
                 guide: {
                     "hgv=no": "Trucks over 3.5 t",
@@ -789,19 +813,8 @@
         const HGV_KEY = /^(hgv|hgv_articulated|hazmat|trailer|max(height|width|length|weight|weightrating|axleload|bogieweight|unladenweight)|(maxspeed|overtaking):hgv)(:(?!source|type|national_network).*)?$/;
         // "default", "none" e simili: qualcuno ha controllato e non c'è un cartello
         const NO_LIMIT = ['yes', 'designated', 'permissive', 'default', 'none', 'no_sign', 'unsigned', 'no_indications'];
-        // Chi può passare comunque: le righe del pannello bianco sotto il cartello
-        const EXCEPTION_PANELS = {
-            delivery: ['eccetto', 'carico e', 'scarico'],
-            destination: ['eccetto', 'diretti', 'in zona'],
-            local: ['eccetto', 'traffico', 'locale'],
-            private: ['eccetto', 'autorizzati'],
-            residents: ['eccetto', 'residenti'],
-            customers: ['eccetto', 'clienti'],
-            permit: ['eccetto con', 'permesso'],
-            agricultural: ['eccetto', 'mezzi', 'agricoli'],
-            forestry: ['eccetto', 'mezzi', 'forestali']
-        };
-        const accessPanels = (access) => access.split(';').map(v => v.trim()).filter(v => Object.hasOwn(EXCEPTION_PANELS, v));
+        // Chi può passare comunque: valori con un pannello bianco sotto il cartello
+        const accessPanels = (access) => access.split(';').map(v => v.trim()).filter(v => Object.hasOwn(lang.panels, v));
 
         const isLimit = (key, value) => !key.endsWith(':signed') && !NO_LIMIT.includes(value);
 
@@ -884,7 +897,7 @@
             let height = 64;
             const plates = exceptions.map(key => {
                 const icon = PANEL_ICONS[key];
-                const lines = icon ? ['eccetto'] : EXCEPTION_PANELS[key];
+                const lines = icon ? [lang.except] : lang.panels[key];
                 const top = height + 2;
                 height = top + lines.length * 11 + (icon ? 37 : 5);
                 return `<rect x="1" y="${top}" width="62" height="${height - top - 1}" rx="3" fill="#fff" stroke="#1d1f21" stroke-width="1.5"/>`
@@ -897,7 +910,7 @@
         function signsFor(t) {
             let html = '';
             const panels = accessPanels(t.hgv || '');
-            if (panels.length) html += sign(`${lang.bans.hgv}, ${panels.map(key => EXCEPTION_PANELS[key].join(' ')).join(', ')}`, BAN_SIGNS.hgv, panels);
+            if (panels.length) html += sign(`${lang.bans.hgv}, ${panels.map(key => lang.panels[key].join(' ')).join(', ')}`, BAN_SIGNS.hgv, panels);
             for (const [key, drawing] of Object.entries(BAN_SIGNS)) {
                 if (t[key] === 'no') html += sign(lang.bans[key], drawing);
             }

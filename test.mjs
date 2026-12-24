@@ -40,7 +40,7 @@ assert.match(signsFor({ hgv: 'local;delivery' }), /traffico.*scarico/);
 assert.equal(signsFor({ hgv: 'yes' }), '');
 
 // Ogni lingua ha gli stessi testi, e la pagina non chiede chiavi che non esistono
-const keys = (o, p = '') => Object.entries(o).flatMap(([k, v]) => typeof v === 'object' ? keys(v, `${p}${k}.`) : v ? [p + k] : []);
+const keys = (o, p = '') => Object.entries(o).flatMap(([k, v]) => typeof v === 'object' && !Array.isArray(v) ? keys(v, `${p}${k}.`) : v ? [p + k] : []);
 for (const l of Object.values(LANGS)) assert.deepEqual(keys(l), keys(LANGS.it));
 for (const [, key] of html.matchAll(/data-i18n(?:-label)?="([^"]+)"/g)) assert.ok(keys(LANGS.it).includes(key), key);
 for (const [, key] of html.matchAll(/\blang\.(\w+)/g)) assert.ok(key in LANGS.it, key);
